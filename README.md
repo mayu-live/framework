@@ -809,6 +809,9 @@ so persistent services should be started through the process lifecycle above.
 See [session context and application hooks](docs/session-hooks.md) for the API
 and worker-local invalidation.
 
+The example app uses `mayu.rb` to connect Sequel and Postgres `LISTEN`/`NOTIFY`;
+see `example/mayu.rb` and `example/db/`.
+
 # Contributing
 
 Bug reports and pull requests are welcome on GitHub at
