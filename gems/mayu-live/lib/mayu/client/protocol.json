@@ -18,6 +18,7 @@
     "SetTextContent": ["id", "content"],
     "Transfer": ["payload"],
     "TransferFailed": [],
+    "SessionInvalidated": ["location"],
     "Pong": ["timestamp"],
     "ReloadSucceeded": [],
     "NavigationComplete": ["id"],

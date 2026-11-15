@@ -2,6 +2,7 @@ import { SESSION_PATH } from "../protocol/constants";
 import withViewTransition, {
   type ViewTransitionRoot,
 } from "../ui/view-transition";
+import { streamErrorFromResponse } from "./stream-error";
 
 export const RESET_SESSION_ERROR_CODES = new Set([
   "TRANSFER_FAILED",
@@ -39,9 +40,16 @@ export async function resetSessionEntirely() {
       credentials: "include",
       headers: new Headers({
         accept: "text/html",
+        "x-mayu-session-recovery": "1",
       }),
     }),
   ]);
+
+  // The application may refuse to start a new session and name a page to
+  // go to instead. The document stays as it is.
+  if (!res.ok) {
+    throw await streamErrorFromResponse(res, "Session reset failed");
+  }
 
   const html = await res.text();
   const sessionId = res.headers.get("x-mayu-session-id");

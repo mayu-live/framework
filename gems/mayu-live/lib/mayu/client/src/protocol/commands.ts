@@ -33,6 +33,7 @@ export type CommandArguments = {
   SetTextContent: [id: string, content: string];
   Transfer: [state: Blob];
   TransferFailed: [];
+  SessionInvalidated: [location: string | null];
   Pong: [timestamp: number];
   ReloadSucceeded: [];
   NavigationComplete: [id: string];

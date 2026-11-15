@@ -10,10 +10,11 @@ export type CommandErrorPolicy = "continue" | "throw";
 const COMMAND_ERROR_POLICY: CommandErrorPolicy = "continue";
 
 // ViewTransition is applied by the dispatcher itself, since it carries a
-// batch. TransferFailed never reaches it: the connection ends on it.
+// batch. TransferFailed and SessionInvalidated never reach it: the
+// connection ends on them.
 export type DispatchedCommandName = Exclude<
   CommandName,
-  "ViewTransition" | "TransferFailed"
+  "ViewTransition" | "TransferFailed" | "SessionInvalidated"
 >;
 
 type BatchListener = (batch: Batch, durationMs: number) => void;

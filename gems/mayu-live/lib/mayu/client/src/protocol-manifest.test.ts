@@ -38,6 +38,7 @@ const COMMAND_NAMES: Record<CommandName, true> = {
   SetTextContent: true,
   Transfer: true,
   TransferFailed: true,
+  SessionInvalidated: true,
   Pong: true,
   ReloadSucceeded: true,
   NavigationComplete: true,

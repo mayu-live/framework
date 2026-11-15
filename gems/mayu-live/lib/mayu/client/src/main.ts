@@ -57,6 +57,14 @@ export default async function init(sessionId: string, early?: EarlyStream) {
     early,
     outbox,
     applyBatch: (batch) => dispatcher.applyBatch(batch),
+    // The session is gone for good: stop pinging and settle anything
+    // still waiting for the server.
+    onRejected: () => {
+      navigation.dispose();
+      heartbeat.dispose();
+      callbacks.dispose();
+      inspect?.dispose();
+    },
   });
 
   const dom = domHandlers(registry, {
