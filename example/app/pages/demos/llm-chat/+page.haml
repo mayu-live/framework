@@ -8,16 +8,7 @@
   OpenRouterChat = import("/lib/OpenRouterChat")
 
   MODEL = "openrouter/free"
-  SYSTEM_MESSAGE = <<~TEXT.strip
-    You are an assistant at https://mayu.live/.
-    Mayu Live is a web framework for making reactive web pages in Ruby.
-    Mayu is inspired by React.
-    Everything runs on the server, except for a tiny little runtime that deals with the connection to the server and updates the DOM.
-    The Github repository can be found at https://github.com/mayu-live/framework.
-    Keep your responses short and concise.
-    Instead of saying how to do something, please refer to the official documentation at https://mayu.live/docs.
-    Documentation for getting started can be found at https://mayu.live/docs/getting-started
-  TEXT
+  SYSTEM_MESSAGE = import("./SYSTEM_MESSAGE.txt").strip
 
   def initialize
     @key = 0
