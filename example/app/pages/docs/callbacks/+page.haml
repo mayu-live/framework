@@ -87,6 +87,16 @@
       def handle_greet
         browser.alert("Hello world")
       end
+
+      def handle_delete
+        return unless browser.confirm("Delete this item?")
+        @items.delete(@selected)
+      end
+
+      def handle_rename
+        name = browser.prompt("New name?", @name) or return
+        @name = name
+      end
     ```
 
     `browser.navigate(href, replace: false)` navigates like a link click,
@@ -95,7 +105,17 @@
     Pass `replace: true` to replace the current history entry
     instead of adding one.
 
-    `browser.alert(message)` shows a browser alert.
+    `browser.alert(message)` shows the message in a dialog over the page.
+    Unlike the browser's own `alert()`, it does not stop the page while it is open.
+
+    `browser.confirm(message)` asks a question in a dialog with OK and Cancel,
+    and waits for the answer: `true` for OK, `false` for Cancel or Escape.
+    The page keeps updating while the dialog is open, but the component's next
+    handler waits until this one has returned. Call it from a handler or a
+    task, not while rendering.
+
+    `browser.prompt(message, default = "")` asks for a line of text in the same
+    way. It returns what the user typed, or `nil` for Cancel or Escape.
 
     ## Waiting for a handler from a custom element
 

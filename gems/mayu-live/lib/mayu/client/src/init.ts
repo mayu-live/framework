@@ -19,7 +19,7 @@ const response = fetch(`/.mayu/session/${sessionId}`, {
   signal: controller.signal,
   headers: {
     accept: "application/vnd.mayu.event-stream",
-    "mayu-protocol": "2",
+    "mayu-protocol": "3",
   },
 });
 // The runtime handles a failure when it reads the response.

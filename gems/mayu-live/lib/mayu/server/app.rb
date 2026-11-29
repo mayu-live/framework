@@ -66,7 +66,7 @@ module Mayu
       # The version of the wire protocol, which the runtime names in every
       # session request. client/protocol.json has the number.
       PROTOCOL_HEADER = "mayu-protocol"
-      PROTOCOL_VERSION = "2"
+      PROTOCOL_VERSION = "3"
       MAX_TAKEOVER_ATTEMPTS = 20
 
       # An open command stream and the task that feeds it.

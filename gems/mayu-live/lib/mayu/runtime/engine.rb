@@ -9,6 +9,7 @@
 
 require "async/queue"
 require "async/condition"
+require "securerandom"
 require "stringio"
 
 require_relative "vnodes/vdocument"
@@ -25,6 +26,9 @@ module Mayu
   module Runtime
     class Engine
       RENDER_TOKEN_KEY = :__mayu_render_token
+
+      # An action the browser has yet to answer, and where its answer goes.
+      BrowserRequest = Data.define(:command, :answer)
       RENDER_GATE_INTERNAL_PATHS =
         [
           __FILE__,
@@ -390,8 +394,8 @@ module Mayu
       end
 
       # The page as the vnode tree has it now, without updating anything, and
-      # what the browser needs to adopt it: the ids, the listeners, and the
-      # modules of its custom elements. A script the browser gets this way
+      # what the browser needs to adopt it: the ids, the listeners, the
+      # modules of its custom elements, and the questions it has yet to answer. A script the browser gets this way
       # does not run, and the command that named the module may be among the
       # batches this page stands in for.
       def resync_commands
@@ -401,7 +405,10 @@ module Mayu
         [
           Commands::Resync[out.string, dom_id_tree],
           *custom_element_commands,
-          *listener_commands
+          *listener_commands,
+          # The batch that asked may be among those this page stands in for.
+          # The browser shows a request it has seen already only once.
+          *(@browser_requests || {}).each_value.map(&:command)
         ]
       end
 
@@ -516,6 +523,29 @@ module Mayu
       # queued before them.
       def browser_action(name, args)
         enqueue_after_updates(Commands::BrowserAction[name, args])
+      end
+
+      # Sends the browser an action that it answers, and waits for the
+      # answer. The action goes out as `[id, *args]`, and the answer comes
+      # back in a Reply event with that id.
+      def browser_request(name, args)
+        if rendering_in_current_fiber?
+          raise "browser.#{name} waits for the user, so it can't be called while rendering"
+        end
+
+        id = SecureRandom.alphanumeric(16)
+        request = BrowserRequest[Commands::BrowserAction[name, [id, *args]], Async::Queue.new]
+        (@browser_requests ||= {})[id] = request
+        enqueue_after_updates(request.command)
+        request.answer.dequeue
+      ensure
+        @browser_requests&.delete(id)
+      end
+
+      # The browser's answer to a request. One for a request nobody waits
+      # for any more, such as after a transfer, is dropped.
+      def browser_reply(id, value)
+        @browser_requests&.[](id)&.answer&.enqueue(value)
       end
 
       # Calls a method on the element with this DOM id, through

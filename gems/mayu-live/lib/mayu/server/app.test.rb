@@ -590,7 +590,7 @@ class Mayu::Server::AppTest < Minitest::Test
   def test_a_session_request_in_another_version_of_the_protocol_is_refused
     app = Mayu::Server::App.allocate
 
-    [{"mayu-protocol" => ["1"]}, {}].each do |headers|
+    [{"mayu-protocol" => ["2"]}, {}].each do |headers|
       %w[GET POST PATCH].each do |method|
         response = app.call(session_request(method, headers))
 
