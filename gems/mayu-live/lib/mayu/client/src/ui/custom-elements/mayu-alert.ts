@@ -7,35 +7,44 @@ const stamp = shadowTemplate(html);
 // How long the dialog takes to fade out, which mayu-alert.html also says.
 const CLOSE_DURATION = 150;
 
-// A message over the page with a button to dismiss it: what `browser.alert`
-// shows. window.alert() would stop the page, and with it the connection to
-// the server, until the user answers. This is an ordinary modal dialog, so
-// the page goes on receiving updates behind it.
+// A message over the page with a button to dismiss it, or a question with
+// OK and Cancel: what `browser.alert` and `browser.confirm` show.
+// window.alert() and window.confirm() would stop the page, and with it the
+// connection to the server, until the user answers. This is an ordinary
+// modal dialog, so the page goes on receiving updates behind it.
 export default class MayuAlert extends HTMLElement {
   #root = stamp(this);
   #dialog = part<HTMLDialogElement>(this.#root, "dialog");
 
-  // Shows the message. Resolves once the user has dismissed it, with the
-  // button, Enter or Escape. The element must be in the document.
-  show(message: string): Promise<void> {
+  // Shows the message, with a Cancel button when `cancel` is set. Resolves
+  // once the user has answered: true for OK or Enter, false for Cancel or
+  // Escape. The element must be in the document.
+  show(message: string, cancel = false): Promise<boolean> {
     const dialog = this.#dialog;
     part(this.#root, "message").textContent = message;
+    part<HTMLButtonElement>(this.#root, "cancel").hidden = !cancel;
 
     return new Promise((resolve) => {
+      let answer = false;
+
       // Fades the dialog out and then closes it.
-      const dismiss = () => {
+      const dismiss = (value: boolean) => {
+        answer = value;
         dialog.classList.remove("is-visible");
         setTimeout(() => dialog.close(), CLOSE_DURATION);
       };
 
-      part(this.#root, "ok").addEventListener("click", dismiss);
+      part(this.#root, "ok").addEventListener("click", () => dismiss(true));
+      part(this.#root, "cancel").addEventListener("click", () =>
+        dismiss(false),
+      );
       // Escape would close it at once.
       dialog.addEventListener("cancel", (event) => {
         event.preventDefault();
-        dismiss();
+        dismiss(false);
       });
       // However it came to be closed, the user has answered.
-      dialog.addEventListener("close", () => resolve(), { once: true });
+      dialog.addEventListener("close", () => resolve(answer), { once: true });
 
       dialog.showModal();
       // Force the starting state to be painted before the transition.
@@ -47,19 +56,31 @@ export default class MayuAlert extends HTMLElement {
 
 registry.define("mayu-alert", MayuAlert);
 
-let last: Promise<void> = Promise.resolve();
+let last: Promise<unknown> = Promise.resolve();
 
-// Shows one alert at a time, in the order they were asked for.
-export async function showAlert(message: string): Promise<void> {
+// Shows one dialog at a time, in the order they were asked for.
+async function showDialog(message: string, cancel: boolean): Promise<boolean> {
   const root = mayuRoot();
-  if (!root) throw new Error("There is no <mayu-ui> to show the alert in");
+  if (!root) throw new Error("There is no <mayu-ui> to show the dialog in");
 
-  last = last.then(async () => {
+  const shown = last.then(async () => {
     const element = createElement<MayuAlert>("mayu-alert");
     root.append(element);
-    await element.show(message);
+    const answer = await element.show(message, cancel);
     element.remove();
+    return answer;
   });
+  last = shown;
 
-  return last;
+  return shown;
+}
+
+// Resolves once the user has dismissed the message.
+export async function showAlert(message: string): Promise<void> {
+  await showDialog(message, false);
+}
+
+// Resolves to whether the user chose OK.
+export function showConfirm(message: string): Promise<boolean> {
+  return showDialog(message, true);
 }

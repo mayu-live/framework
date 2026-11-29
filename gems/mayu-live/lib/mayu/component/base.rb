@@ -105,11 +105,16 @@ module Mayu
       end
 
       def browser
-        Browser.new(method(:__browser_action))
+        Browser.new(method(:__browser_action), method(:__browser_request))
       end
 
       # Replaced by the runtime when the component is mounted.
       def __browser_action(name, _args)
+        raise "browser.#{name} can only be called once the component is mounted"
+      end
+
+      # Replaced by the runtime when the component is mounted.
+      def __browser_request(name, _args)
         raise "browser.#{name} can only be called once the component is mounted"
       end
 

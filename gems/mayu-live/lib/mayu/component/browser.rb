@@ -12,8 +12,11 @@ module Mayu
     # `browser`. Each action reaches the browser after the DOM updates that
     # were queued before it.
     class Browser
-      def initialize(action)
+      # `action` sends an action to the browser. `request` sends one and
+      # waits for the browser's answer.
+      def initialize(action, request = nil)
         @action = action
+        @request = request
       end
 
       # Navigates like a link click, so the route is resolved again with the
@@ -36,6 +39,22 @@ module Mayu
       # receiving updates while it is open.
       def alert(message)
         @action.call("alert", [message.to_s])
+      end
+
+      # Asks the user a question in a dialog with OK and Cancel, and waits
+      # for the answer: true for OK, false for Cancel or Escape.
+      #
+      #   def handle_delete
+      #     return unless browser.confirm("Delete this item?")
+      #     ...
+      #   end
+      #
+      # Call it from an event handler or a task, not while rendering. The
+      # page keeps updating while the dialog is open, but the component's
+      # next handler waits until this one has returned. The wait ends with
+      # the session: if the page is closed first, the handler never resumes.
+      def confirm(message)
+        @request.call("confirm", [message.to_s]) ? true : false
       end
     end
   end

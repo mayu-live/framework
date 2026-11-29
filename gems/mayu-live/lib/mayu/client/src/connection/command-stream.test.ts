@@ -55,7 +55,7 @@ describe("command stream", () => {
           status: 200,
           headers: {
             "content-type": "application/vnd.mayu.event-stream",
-            "mayu-protocol": "2",
+            "mayu-protocol": "3",
           },
         }),
     );
@@ -86,7 +86,7 @@ describe("command stream", () => {
     );
 
     const [, init] = fetchMock.mock.calls[0];
-    expect((init!.headers as Headers).get("mayu-protocol")).toBe("2");
+    expect((init!.headers as Headers).get("mayu-protocol")).toBe("3");
   });
 
   it("reads the response of a request that was sent ahead, and cancels it with the attempt", async () => {
@@ -96,7 +96,7 @@ describe("command stream", () => {
       status: 200,
       headers: {
         "content-type": "application/vnd.mayu.event-stream",
-        "mayu-protocol": "2",
+        "mayu-protocol": "3",
       },
     });
     const early = {
@@ -120,7 +120,7 @@ describe("command stream", () => {
         status: 200,
         headers: {
           "content-type": "application/vnd.mayu.event-stream",
-          "mayu-protocol": "2",
+          "mayu-protocol": "3",
         },
       }),
     );

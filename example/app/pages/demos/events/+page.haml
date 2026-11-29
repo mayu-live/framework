@@ -7,12 +7,17 @@
 
   def initialize
     @count = 0
+    @answer = nil
   end
 
   def handle_alert
     browser.alert("Hello world\nCount: #{@count}")
 
     @count += 1
+  end
+
+  def handle_confirm
+    @answer = browser.confirm("Do you like this?")
   end
 
 %head
@@ -22,7 +27,11 @@
   %Heading(level=2) Events
   %p This page contains some experiments with events
 
-  %Button(onclick=handle_alert) Alert
+  .buttons
+    %Button(onclick=handle_alert) Alert
+    %Button(onclick=handle_confirm) Confirm
+    = unless @answer.nil?
+      %output= @answer ? "You said OK" : "You cancelled"
 
   .grid
     %PointerPad
@@ -30,6 +39,12 @@
     %LiveInput
 
 :css
+  .buttons {
+    display: flex;
+    align-items: center;
+    gap: 1em;
+  }
+
   .grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));

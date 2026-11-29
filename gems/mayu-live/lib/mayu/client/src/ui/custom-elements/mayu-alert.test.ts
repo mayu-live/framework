@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type MayuAlert from "./mayu-alert";
-import { showAlert } from "./mayu-alert";
+import { showAlert, showConfirm } from "./mayu-alert";
 import { mayuRoot } from "./registry";
 
 function alerts() {
@@ -73,5 +73,66 @@ describe("mayu-alert", () => {
 
     expect(alerts().map(message)).toEqual(["second"]);
     await dismiss(alerts()[0]);
+  });
+
+  it("has no Cancel button", async () => {
+    void showAlert("Hello");
+    await vi.advanceTimersByTimeAsync(0);
+
+    const [element] = alerts();
+    expect(element.shadowRoot!.getElementById("cancel")!.hidden).toBe(true);
+    await dismiss(element);
+  });
+});
+
+describe("a confirm in mayu-alert", () => {
+  beforeEach(() => {
+    document.body.innerHTML = "<mayu-ui></mayu-ui>";
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    document.body.innerHTML = "";
+    vi.useRealTimers();
+  });
+
+  async function answerOf(act: (element: MayuAlert) => void) {
+    let answer: boolean | undefined;
+    void showConfirm("Delete?").then((value) => (answer = value));
+    await vi.advanceTimersByTimeAsync(0);
+
+    const [element] = alerts();
+    expect(element.shadowRoot!.getElementById("cancel")!.hidden).toBe(false);
+    expect(answer).toBeUndefined();
+
+    act(element);
+    await vi.advanceTimersByTimeAsync(200);
+    return answer;
+  }
+
+  it("is true for OK", async () => {
+    expect(
+      await answerOf((element) =>
+        element.shadowRoot!.getElementById("ok")!.click(),
+      ),
+    ).toBe(true);
+  });
+
+  it("is false for Cancel", async () => {
+    expect(
+      await answerOf((element) =>
+        element.shadowRoot!.getElementById("cancel")!.click(),
+      ),
+    ).toBe(false);
+  });
+
+  it("is false for Escape", async () => {
+    expect(
+      await answerOf((element) =>
+        dialog(element).dispatchEvent(
+          new Event("cancel", { cancelable: true }),
+        ),
+      ),
+    ).toBe(false);
   });
 });

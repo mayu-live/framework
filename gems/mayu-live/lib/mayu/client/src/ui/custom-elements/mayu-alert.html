@@ -3,6 +3,7 @@
     --dialog-color: light-dark(#000c, #fffc);
     --dialog-background: light-dark(#ffffffee, #0f1218ee);
     --dialog-border: light-dark(#0000001a, #fff1);
+    --dialog-border-strong: light-dark(#0000004d, #fff5);
     --dialog-shadow: light-dark(#0003, #0008);
     --dialog-text: light-dark(#2a3140, #d7deee);
     --dialog-accent: light-dark(#d6204a, #ff90a3);
@@ -61,6 +62,7 @@
   .buttons {
     display: flex;
     justify-content: flex-end;
+    gap: 0.5rem;
     margin-top: 1rem;
   }
 
@@ -74,6 +76,16 @@
     background: var(--dialog-accent);
     color: var(--button-text);
     cursor: pointer;
+  }
+
+  #cancel {
+    background: transparent;
+    color: var(--dialog-text);
+    box-shadow: inset 0 0 0 1px var(--dialog-border-strong);
+  }
+
+  button[hidden] {
+    display: none;
   }
 
   button:focus-visible {
@@ -91,6 +103,7 @@
 <dialog id="dialog" aria-labelledby="message">
   <p id="message"></p>
   <div class="buttons">
+    <button id="cancel" type="button" hidden>Cancel</button>
     <button id="ok" type="button" autofocus>OK</button>
   </div>
 </dialog>
