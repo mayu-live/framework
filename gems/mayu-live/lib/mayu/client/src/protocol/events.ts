@@ -28,7 +28,10 @@ export type OutboundEvent =
   | [name: "Visibility", hidden: boolean]
   | [name: "Inspect", id: string, query: Record<string, unknown>]
   // Asks for the whole page, after a command could not be applied.
-  | [name: "Resync", reason: string];
+  | [name: "Resync", reason: string]
+  // The user's answer to a question the server asked, as `browser.confirm`
+  // does. `id` is the one the question came with.
+  | [name: "Reply", id: string, value: boolean];
 
 type Framed<Event> = Event extends [infer Name, ...infer Arguments]
   ? [

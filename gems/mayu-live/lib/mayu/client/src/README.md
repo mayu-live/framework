@@ -45,7 +45,7 @@ features/
   heartbeat.ts           pings, Pong, tab visibility
   inspect.ts             devtools queries (loaded with the devtools)
   resync.ts              asks for the page when a command can't be applied
-  browser-actions.ts     `browser.navigate`, `browser.alert`
+  browser-actions.ts     `browser.navigate`, `browser.alert`, `browser.confirm`
   serialize-event.ts     what the server sees of an event
   settled.ts, throttle.ts
 ui/
@@ -123,8 +123,8 @@ reach it and it can't disturb the page.
   shadow root of `<mayu-ping>`, which passes its attributes on to them.
 - `<mayu-exception>` is the error overlay. `ui/render-error.ts` gives it an
   `ErrorReport` and adds it to the body.
-- `<mayu-alert>` is the dialog `browser.alert` shows, in place of the
-  browser's own `alert()`, which would stop the page and its connection. It
+- `<mayu-alert>` is the dialog `browser.alert` and `browser.confirm` show, in
+  place of the browser's own, which would stop the page and its connection. It
   is loaded with the first alert and added next to the body.
 
 Each element is two files in `ui/custom-elements/`: `name.html` holds the

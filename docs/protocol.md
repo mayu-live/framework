@@ -190,12 +190,19 @@ Every event starts with the same four fields:
 | `Visibility` | `hidden`                             | The tab is hidden or shown.               |
 | `Inspect`    | `id`, `query`                        | The devtools ask about a node.            |
 | `Resync`     | `reason`                             | A command could not be applied.           |
+| `Reply`      | `id`, `value`                        | The user answers a question.              |
 
 Events are sent at most once. One that was on its way when the connection
 dropped is gone, and is not sent again: a click that runs twice is worse
 than one that is lost. A caller that needs to know passes a settle id and
 gets `CallbackComplete` or `CallbackFailed`, or a rejection when the
 connection is lost first.
+
+A `Reply` is the exception. `browser.confirm` sends a `BrowserAction` named
+`confirm` with `[id, message]`, and the handler that called it waits for a
+`Reply` with that id. So the browser keeps an answer it could not send and
+sends it when the connection is back. A `Resync` carries the questions that
+are still open, and the browser shows one it has already seen only once.
 
 ## An event and its answer
 

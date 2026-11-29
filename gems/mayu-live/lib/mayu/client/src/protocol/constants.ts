@@ -6,7 +6,7 @@ export const SESSION_PATH = "/.mayu/session";
 // session request. The server answers in kind. A page whose runtime and
 // server disagree reloads, which gets it the runtime that server serves.
 export const PROTOCOL_HEADER = "mayu-protocol";
-export const PROTOCOL_VERSION = "2";
+export const PROTOCOL_VERSION = "3";
 // Names the last batch a reconnecting page applied.
 export const LAST_BATCH_HEADER = "mayu-last-batch";
 

@@ -594,6 +594,9 @@ module Mayu
           instance.define_singleton_method(:__browser_action) do |name, args|
             vnode.engine.browser_action(name, args)
           end
+          instance.define_singleton_method(:__browser_request) do |name, args|
+            vnode.engine.browser_request(name, args)
+          end
           bind_state_runtime(instance)
           instance.define_singleton_method(:rerender!) do
             vnode.send(:schedule_rerender, self)

@@ -42,6 +42,28 @@ class Mayu::Test::Test < Mayu::Test::Case
     end
   end
 
+  class DeleteProbe < Mayu::Component::Base
+    def initialize
+      @deleted = false
+    end
+
+    def delete
+      if browser.confirm("Delete it?")
+        update!(@deleted = true)
+      else
+        browser.alert("Kept")
+      end
+    end
+
+    def render
+      H[
+        :section,
+        H[:output, @deleted ? "Deleted" : "Here"],
+        H[:button, "Delete", onclick: H.callback(self, :delete)]
+      ]
+    end
+  end
+
   class InputMirror < Mayu::Component::Base
     def initialize
       @value = ""
@@ -250,6 +272,28 @@ class Mayu::Test::Test < Mayu::Test::Case
     assert_equal("focus", call[:method])
     assert_equal([], call[:args])
     assert_equal(screen.get_by_role(:textbox, name: "Name").node, call[:node])
+  end
+
+  def test_a_confirm_is_cancelled_unless_the_test_says_otherwise
+    screen = render(DeleteProbe)
+
+    screen.get_by_role(:button, name: "Delete").click
+
+    assert_equal("Here", screen.get_by_role(:status).text)
+    assert_equal(
+      [{type: :confirm, message: "Delete it?"}, {type: :alert, message: "Kept"}],
+      screen.dialogs
+    )
+  end
+
+  def test_a_confirm_is_answered_with_what_the_test_set
+    screen = render(DeleteProbe)
+    screen.confirm_answer = true
+
+    screen.get_by_role(:button, name: "Delete").click
+
+    assert_equal("Deleted", screen.get_by_role(:status).text)
+    assert_equal([{type: :confirm, message: "Delete it?"}], screen.dialogs)
   end
 
   def test_input_and_type_settle_component_updates

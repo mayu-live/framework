@@ -1,5 +1,5 @@
 {
-  "version": "2",
+  "version": "3",
   "streamContentType": "application/vnd.mayu.event-stream",
   "commands": {
     "Initialize": ["id_tree"],
@@ -42,7 +42,15 @@
     ],
     "ViewTransition": ["batch", "types", "scope"]
   },
-  "events": ["Callback", "Navigate", "Ping", "Visibility", "Inspect", "Resync"],
+  "events": [
+    "Callback",
+    "Navigate",
+    "Ping",
+    "Visibility",
+    "Inspect",
+    "Resync",
+    "Reply"
+  ],
   "errorCodes": {
     "SESSION_NOT_FOUND": { "reset": true },
     "SESSION_ID_MISMATCH": { "reset": false },
