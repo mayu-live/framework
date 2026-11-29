@@ -59,6 +59,27 @@
     overflow-y: auto;
   }
 
+  #input {
+    box-sizing: border-box;
+    width: 100%;
+    margin-top: 0.75rem;
+    padding: 0.4rem 0.6rem;
+    font: inherit;
+    color: var(--dialog-text);
+    background: transparent;
+    border: 1px solid var(--dialog-border-strong);
+    border-radius: 8px;
+  }
+
+  #input[hidden] {
+    display: none;
+  }
+
+  #input:focus-visible {
+    outline: 2px solid var(--dialog-accent);
+    outline-offset: 1px;
+  }
+
   .buttons {
     display: flex;
     justify-content: flex-end;
@@ -102,6 +123,7 @@
 </style>
 <dialog id="dialog" aria-labelledby="message">
   <p id="message"></p>
+  <input id="input" type="text" aria-labelledby="message" hidden />
   <div class="buttons">
     <button id="cancel" type="button" hidden>Cancel</button>
     <button id="ok" type="button" autofocus>OK</button>

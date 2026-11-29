@@ -8,6 +8,7 @@
   def initialize
     @count = 0
     @answer = nil
+    @name = nil
   end
 
   def handle_alert
@@ -18,6 +19,11 @@
 
   def handle_confirm
     @answer = browser.confirm("Do you like this?")
+  end
+
+  def handle_prompt
+    name = browser.prompt("What is your name?", @name.to_s) or return
+    @name = name
   end
 
 %head
@@ -32,6 +38,9 @@
     %Button(onclick=handle_confirm) Confirm
     = unless @answer.nil?
       %output= @answer ? "You said OK" : "You cancelled"
+    %Button(onclick=handle_prompt) Prompt
+    = if @name
+      %output Hello, #{@name}!
 
   .grid
     %PointerPad

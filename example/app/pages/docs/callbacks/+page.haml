@@ -92,6 +92,11 @@
         return unless browser.confirm("Delete this item?")
         @items.delete(@selected)
       end
+
+      def handle_rename
+        name = browser.prompt("New name?", @name) or return
+        @name = name
+      end
     ```
 
     `browser.navigate(href, replace: false)` navigates like a link click,
@@ -108,6 +113,9 @@
     The page keeps updating while the dialog is open, but the component's next
     handler waits until this one has returned. Call it from a handler or a
     task, not while rendering.
+
+    `browser.prompt(message, default = "")` asks for a line of text in the same
+    way. It returns what the user typed, or `nil` for Cancel or Escape.
 
     ## Waiting for a handler from a custom element
 

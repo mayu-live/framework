@@ -12,6 +12,9 @@ export type CommandApplyTelemetry = {
   duration_ms: number;
 };
 
+// What `browser.confirm` and `browser.prompt` are answered with.
+export type ReplyValue = boolean | string | null;
+
 // An event as a feature hands it to the outbox: its name and arguments.
 // A callback with a settle id is answered with CallbackComplete or
 // CallbackFailed; one without is not.
@@ -29,9 +32,9 @@ export type OutboundEvent =
   | [name: "Inspect", id: string, query: Record<string, unknown>]
   // Asks for the whole page, after a command could not be applied.
   | [name: "Resync", reason: string]
-  // The user's answer to a question the server asked, as `browser.confirm`
-  // does. `id` is the one the question came with.
-  | [name: "Reply", id: string, value: boolean];
+  // The user's answer to a question the server asked. `id` is the one the
+  // question came with.
+  | [name: "Reply", id: string, value: ReplyValue];
 
 type Framed<Event> = Event extends [infer Name, ...infer Arguments]
   ? [

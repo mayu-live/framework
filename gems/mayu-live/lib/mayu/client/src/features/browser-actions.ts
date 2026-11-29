@@ -1,6 +1,6 @@
 import type Outbox from "../connection/outbox";
 import type { CommandHandler } from "../protocol/commands";
-import type { OutboundEvent } from "../protocol/events";
+import type { OutboundEvent, ReplyValue } from "../protocol/events";
 
 type Navigator = {
   navigate(href: string, pushState?: boolean, document?: boolean): void;
@@ -23,9 +23,10 @@ function loadDialogs(): Promise<Dialogs> {
 
 // Actions a component can run in the browser with `browser.<name>(...)`.
 //
-// The dialogs are not window.alert() and window.confirm(), which would stop
-// the page and its connection until the user answers. They are not awaited
-// either: the batches that follow must not wait for the user.
+// The dialogs are not the browser's own alert(), confirm() and prompt(),
+// which would stop the page and its connection until the user answers.
+// They are not awaited either: the batches that follow must not wait for
+// the user.
 export function createBrowserActionHandler(
   navigator: Navigator,
   outbox: Pick<Outbox, "send" | "onConnect" | "connected">,
@@ -51,6 +52,29 @@ export function createBrowserActionHandler(
   // tell whether its first copy arrived.
   const asked = new Set<string>();
 
+  // Shows a question and sends the server the answer. `declined` is the
+  // answer when the question can't be shown: the user did not say yes.
+  function ask<Answer extends ReplyValue>(
+    id: string,
+    declined: Answer,
+    show: (dialogs: Dialogs) => Promise<Answer>,
+  ) {
+    if (asked.has(id)) return;
+    asked.add(id);
+
+    const answer = (value: ReplyValue) => {
+      answers.push(["Reply", id, value]);
+      void sendAnswers();
+    };
+
+    loadDialogs()
+      .then(show)
+      .then(answer, (error) => {
+        console.error(error);
+        answer(declined);
+      });
+  }
+
   const actions: Record<string, (...args: any[]) => void> = {
     navigate(href: string, replace: boolean, document: boolean = false) {
       if (document) navigator.navigate(href, !replace, true);
@@ -62,22 +86,10 @@ export function createBrowserActionHandler(
         .catch(console.error);
     },
     confirm(id: string, message: string) {
-      if (asked.has(id)) return;
-      asked.add(id);
-
-      const answer = (value: boolean) => {
-        answers.push(["Reply", id, value]);
-        void sendAnswers();
-      };
-
-      loadDialogs()
-        .then(({ showConfirm }) => showConfirm(message))
-        .then(answer, (error) => {
-          // A question that can't be shown is one the user did not say
-          // yes to.
-          console.error(error);
-          answer(false);
-        });
+      ask(id, false, ({ showConfirm }) => showConfirm(message));
+    },
+    prompt(id: string, message: string, value: string) {
+      ask(id, null, ({ showPrompt }) => showPrompt(message, value));
     },
   };
 
