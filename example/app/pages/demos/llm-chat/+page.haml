@@ -92,7 +92,7 @@
           = @messages.reverse.map do |message|
             %Message[message[:id]](role=message[:role] text=message[:text])
       %form(onsubmit=handle_submit)
-        %input[@key](type="text" name="message" autocomplete="off" placeholder="Type your message here…")
+        %input[@key](type="text" name="message" autocomplete="off" placeholder="Type your message here…" autofocus)
         %Button(type="submit"){disabled: @loading} Send
 
 :css
