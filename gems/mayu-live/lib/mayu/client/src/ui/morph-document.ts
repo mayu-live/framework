@@ -7,7 +7,7 @@ import morphdom from "morphdom";
 // The error overlay is put there by the runtime, not by the server. It
 // stays when the page is brought back in line with its session, and goes
 // when the session is replaced: an error of the old one says nothing about
-// the new one.
+// the new one. An alert stays either way, until the user has dismissed it.
 export default function morphDocument(html: string, keepErrorOverlay = false) {
   const restore: Array<() => void> = [];
 
@@ -21,9 +21,9 @@ export default function morphDocument(html: string, keepErrorOverlay = false) {
     },
     onBeforeNodeDiscarded: (node) =>
       !(
-        keepErrorOverlay &&
         node instanceof Element &&
-        node.localName === "mayu-exception"
+        (node.localName === "mayu-alert" ||
+          (keepErrorOverlay && node.localName === "mayu-exception"))
       ),
   });
 

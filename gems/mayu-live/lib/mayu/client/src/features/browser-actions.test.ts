@@ -33,19 +33,17 @@ describe("browser actions", () => {
     expect(navigator.navigate).toHaveBeenCalledWith("/handler", false, true);
   });
 
-  it("shows an alert after the next frame", () => {
-    vi.useFakeTimers();
-    vi.stubGlobal("requestAnimationFrame", (callback: () => void) =>
-      setTimeout(callback, 0),
-    );
-    const alert = vi.spyOn(window, "alert").mockImplementation(() => {});
+  it("shows an alert in the page, without waiting for the user", async () => {
+    const blocking = vi.spyOn(window, "alert").mockImplementation(() => {});
     const handle = createBrowserActionHandler({ navigate: vi.fn() });
 
-    handle("alert", ["Hello"]);
-    expect(alert).not.toHaveBeenCalled();
+    expect(handle("alert", ["Hello"])).toBeUndefined();
 
-    vi.runAllTimers();
-    expect(alert).toHaveBeenCalledWith("Hello");
+    await vi.waitFor(() =>
+      expect(document.querySelector("mayu-alert")).not.toBeNull(),
+    );
+    expect(blocking).not.toHaveBeenCalled();
+    document.querySelector("mayu-alert")!.remove();
   });
 
   it("warns about unknown actions", () => {
