@@ -133,6 +133,9 @@ registry instead, with the same code.
   shadow root of `<mayu-ping>`, which passes its attributes on to them.
 - `<mayu-exception>` is the error overlay. `ui/render-error.ts` gives it an
   `ErrorReport` and adds it to the root of `<mayu-ui>`.
+- `<mayu-alert>` is the dialog `browser.alert` shows, in place of the
+  browser's own `alert()`, which would stop the page and its connection. It
+  is loaded with the first alert and added to the root of `<mayu-ui>`.
 - A resync morphs the document but skips `<mayu-ui>`, so these elements stay.
 
 Each element is two files in `ui/custom-elements/`: `name.html` holds the

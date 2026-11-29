@@ -1,0 +1,96 @@
+<style>
+  :host {
+    --dialog-color: light-dark(#000c, #fffc);
+    --dialog-background: light-dark(#ffffffee, #0f1218ee);
+    --dialog-border: light-dark(#0000001a, #fff1);
+    --dialog-shadow: light-dark(#0003, #0008);
+    --dialog-text: light-dark(#2a3140, #d7deee);
+    --dialog-accent: light-dark(#d6204a, #ff90a3);
+    --dialog-backdrop: light-dark(
+      rgb(240 243 248 / 0.52),
+      rgb(10 14 20 / 0.52)
+    );
+    --button-text: light-dark(#fff, #0f1218);
+  }
+
+  #dialog {
+    font: inherit;
+    border: 1px solid var(--dialog-border);
+    border-radius: 12px;
+    background: var(--dialog-background);
+    color: var(--dialog-color);
+    padding: 1rem;
+    min-width: 16rem;
+    max-width: min(32rem, calc(100vw - 2rem));
+    box-shadow: 0 1rem 2rem var(--dialog-shadow);
+
+    opacity: 0;
+    scale: 0.9;
+    transition:
+      opacity 150ms ease-out,
+      scale 150ms ease-out;
+  }
+
+  #dialog:open.is-visible {
+    opacity: 1;
+    scale: 1;
+  }
+
+  #dialog::backdrop {
+    background: transparent;
+    backdrop-filter: blur(0);
+    transition:
+      background-color 150ms ease-out,
+      backdrop-filter 150ms ease-out;
+  }
+
+  #dialog:open.is-visible::backdrop {
+    background: var(--dialog-backdrop);
+    backdrop-filter: blur(5px);
+  }
+
+  #message {
+    margin: 0;
+    color: var(--dialog-text);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    max-height: 60vh;
+    overflow-y: auto;
+  }
+
+  .buttons {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 1rem;
+  }
+
+  button {
+    font: inherit;
+    font-weight: 700;
+    min-width: 5rem;
+    padding: 0.4rem 1rem;
+    border: 0;
+    border-radius: 8px;
+    background: var(--dialog-accent);
+    color: var(--button-text);
+    cursor: pointer;
+  }
+
+  button:focus-visible {
+    outline: 2px solid var(--dialog-accent);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    #dialog,
+    #dialog::backdrop {
+      transition: none;
+    }
+  }
+</style>
+<dialog id="dialog" aria-labelledby="message">
+  <p id="message"></p>
+  <div class="buttons">
+    <button id="ok" type="button" autofocus>OK</button>
+  </div>
+</dialog>

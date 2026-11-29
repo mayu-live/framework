@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { mayuRoot } from "../ui/custom-elements/registry";
 import { createBrowserActionHandler } from "./browser-actions";
 
 describe("browser actions", () => {
@@ -33,19 +34,18 @@ describe("browser actions", () => {
     expect(navigator.navigate).toHaveBeenCalledWith("/handler", false, true);
   });
 
-  it("shows an alert after the next frame", () => {
-    vi.useFakeTimers();
-    vi.stubGlobal("requestAnimationFrame", (callback: () => void) =>
-      setTimeout(callback, 0),
-    );
-    const alert = vi.spyOn(window, "alert").mockImplementation(() => {});
+  it("shows an alert in the page, without waiting for the user", async () => {
+    document.body.innerHTML = "<mayu-ui></mayu-ui>";
+    const blocking = vi.spyOn(window, "alert").mockImplementation(() => {});
     const handle = createBrowserActionHandler({ navigate: vi.fn() });
 
-    handle("alert", ["Hello"]);
-    expect(alert).not.toHaveBeenCalled();
+    expect(handle("alert", ["Hello"])).toBeUndefined();
 
-    vi.runAllTimers();
-    expect(alert).toHaveBeenCalledWith("Hello");
+    await vi.waitFor(() =>
+      expect(mayuRoot()!.querySelector("mayu-alert")).not.toBeNull(),
+    );
+    expect(blocking).not.toHaveBeenCalled();
+    document.body.innerHTML = "";
   });
 
   it("warns about unknown actions", () => {

@@ -31,6 +31,9 @@ module Mayu
         @action.call("navigate", args)
       end
 
+      # Shows the message in a dialog over the page, with a button to
+      # dismiss it. It does not wait for the user, and the page keeps
+      # receiving updates while it is open.
       def alert(message)
         @action.call("alert", [message.to_s])
       end
