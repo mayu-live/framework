@@ -51,6 +51,20 @@ class Mayu::Component::BrowserTest < Minitest::Test
     assert_equal([["confirm", ["sure?"]], ["confirm", ["Sure?"]]], @requests)
   end
 
+  def test_prompt_asks_and_returns_the_text_or_nil
+    @answer = "Mayu"
+    assert_equal("Mayu", @browser.prompt("Name?", :you))
+    @answer = ""
+    assert_equal("", @browser.prompt("Name?"))
+    @answer = nil
+    assert_nil(@browser.prompt("Name?"))
+    @answer = true
+    assert_nil(@browser.prompt("Name?"))
+
+    assert_equal(["prompt", ["Name?", "you"]], @requests.first)
+    assert_equal(["prompt", ["Name?", ""]], @requests.last)
+  end
+
   def test_unmounted_components_cannot_use_browser_actions
     component = Mayu::Component::Base.new
 

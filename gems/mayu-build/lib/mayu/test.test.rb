@@ -64,6 +64,25 @@ class Mayu::Test::Test < Mayu::Test::Case
     end
   end
 
+  class RenameProbe < Mayu::Component::Base
+    def initialize
+      @name = "Old"
+    end
+
+    def rename
+      name = browser.prompt("New name?", @name) or return
+      update!(@name = name)
+    end
+
+    def render
+      H[
+        :section,
+        H[:output, @name],
+        H[:button, "Rename", onclick: H.callback(self, :rename)]
+      ]
+    end
+  end
+
   class InputMirror < Mayu::Component::Base
     def initialize
       @value = ""
@@ -294,6 +313,22 @@ class Mayu::Test::Test < Mayu::Test::Case
 
     assert_equal("Deleted", screen.get_by_role(:status).text)
     assert_equal([{type: :confirm, message: "Delete it?"}], screen.dialogs)
+  end
+
+  def test_a_prompt_is_cancelled_unless_the_test_says_otherwise
+    screen = render(RenameProbe)
+
+    screen.get_by_role(:button, name: "Rename").click
+    assert_equal("Old", screen.get_by_role(:status).text)
+
+    screen.prompt_answer = "New"
+    screen.get_by_role(:button, name: "Rename").click
+
+    assert_equal("New", screen.get_by_role(:status).text)
+    assert_equal(
+      [{type: :prompt, message: "New name?", default: "Old"}] * 2,
+      screen.dialogs
+    )
   end
 
   def test_input_and_type_settle_component_updates

@@ -199,8 +199,10 @@ gets `CallbackComplete` or `CallbackFailed`, or a rejection when the
 connection is lost first.
 
 A `Reply` is the exception. `browser.confirm` sends a `BrowserAction` named
-`confirm` with `[id, message]`, and the handler that called it waits for a
-`Reply` with that id. So the browser keeps an answer it could not send and
+`confirm` with `[id, message]`, and `browser.prompt` one named `prompt` with
+`[id, message, default]`. The handler that called it waits for a `Reply`
+with that id, whose value is `true` or `false` for a confirm, and the text
+or `null` for a prompt. So the browser keeps an answer it could not send and
 sends it when the connection is back. A `Resync` carries the questions that
 are still open, and the browser shows one it has already seen only once.
 

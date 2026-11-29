@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type MayuAlert from "./mayu-alert";
-import { showAlert, showConfirm } from "./mayu-alert";
+import { showAlert, showConfirm, showPrompt } from "./mayu-alert";
 
 function alerts() {
   return [...document.querySelectorAll<MayuAlert>("mayu-alert")];
@@ -131,5 +131,69 @@ describe("a confirm in mayu-alert", () => {
         ),
       ),
     ).toBe(false);
+  });
+});
+
+describe("a prompt in mayu-alert", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    alerts().forEach((element) => element.remove());
+    vi.useRealTimers();
+  });
+
+  function input(element: MayuAlert) {
+    return element.shadowRoot!.getElementById("input") as HTMLInputElement;
+  }
+
+  async function answerOf(act: (element: MayuAlert) => void) {
+    let answer: string | null | undefined;
+    void showPrompt("Name?", "you").then((value) => (answer = value));
+    await vi.advanceTimersByTimeAsync(0);
+
+    const [element] = alerts();
+    expect(input(element).hidden).toBe(false);
+    expect(input(element).value).toBe("you");
+    expect(element.shadowRoot!.activeElement).toBe(input(element));
+
+    input(element).value = "Mayu";
+    act(element);
+    await vi.advanceTimersByTimeAsync(200);
+    return answer;
+  }
+
+  it("is what the user typed, for OK", async () => {
+    expect(
+      await answerOf((element) =>
+        element.shadowRoot!.getElementById("ok")!.click(),
+      ),
+    ).toBe("Mayu");
+  });
+
+  it("is what the user typed, for Enter in the field", async () => {
+    expect(
+      await answerOf((element) =>
+        input(element).dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Enter" }),
+        ),
+      ),
+    ).toBe("Mayu");
+  });
+
+  it("is null for Cancel", async () => {
+    expect(
+      await answerOf((element) =>
+        element.shadowRoot!.getElementById("cancel")!.click(),
+      ),
+    ).toBeNull();
+  });
+
+  it("has no field in an alert or a confirm", async () => {
+    void showConfirm("Sure?");
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(input(alerts()[0]).hidden).toBe(true);
   });
 });

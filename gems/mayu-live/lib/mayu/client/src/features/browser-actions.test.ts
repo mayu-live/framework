@@ -1,11 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { showAlert, showConfirm } = vi.hoisted(() => ({
+const { showAlert, showConfirm, showPrompt } = vi.hoisted(() => ({
   showAlert: vi.fn(async (_message: string) => undefined),
   showConfirm: vi.fn(async (_message: string) => true),
+  showPrompt: vi.fn(
+    async (_message: string, value: string): Promise<string | null> => value,
+  ),
 }));
 
-vi.mock("../ui/custom-elements/mayu-alert", () => ({ showAlert, showConfirm }));
+vi.mock("../ui/custom-elements/mayu-alert", () => ({
+  showAlert,
+  showConfirm,
+  showPrompt,
+}));
 
 import { createBrowserActionHandler } from "./browser-actions";
 
@@ -96,6 +103,23 @@ describe("browser actions", () => {
       ]),
     );
     expect(showConfirm.mock.calls).toEqual([["Delete?"], ["Really?"]]);
+  });
+
+  it("asks for a line of text and sends what the user typed, or null", async () => {
+    const outbox = fakeOutbox();
+    const handle = createBrowserActionHandler({ navigate: vi.fn() }, outbox);
+    showPrompt.mockResolvedValueOnce("Mayu").mockResolvedValueOnce(null);
+
+    handle("prompt", ["q1", "Name?", "you"]);
+    handle("prompt", ["q2", "Name?", ""]);
+
+    await vi.waitFor(() =>
+      expect(outbox.sent).toEqual([
+        ["Reply", "q1", "Mayu"],
+        ["Reply", "q2", null],
+      ]),
+    );
+    expect(showPrompt.mock.calls[0]).toEqual(["Name?", "you"]);
   });
 
   it("shows a question once, however often it arrives", async () => {

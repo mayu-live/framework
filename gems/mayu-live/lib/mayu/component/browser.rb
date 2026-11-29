@@ -56,6 +56,21 @@ module Mayu
       def confirm(message)
         @request.call("confirm", [message.to_s]) ? true : false
       end
+
+      # Asks the user for a line of text, in a dialog with OK and Cancel,
+      # and waits for the answer: what they typed, or nil for Cancel or
+      # Escape. `default` is what the field holds to begin with.
+      #
+      #   def handle_rename
+      #     name = browser.prompt("New name?", @name) or return
+      #     update!(@name = name)
+      #   end
+      #
+      # It waits like #confirm does, with the same limits.
+      def prompt(message, default = "")
+        answer = @request.call("prompt", [message.to_s, default.to_s])
+        answer.is_a?(String) ? answer : nil
+      end
     end
   end
 end
