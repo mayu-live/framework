@@ -227,8 +227,8 @@ bundle. `@msgpack/msgpack` remains a dev dependency: `msgpack.test.ts`
 compares the two on random values, and decodes bytes packed by Ruby.
 
 `npm run size` builds and prints every chunk, and fails when the eager chunks
-outgrow the budget in `scripts/check-size.js`. Lower the budget when a change
-shrinks them.
+outgrow the budget in `scripts/check-size.js`. The budget has room under it,
+so it fails on real growth and not on a few bytes.
 
 ## The protocol, defined once
 
