@@ -60,7 +60,11 @@ function encode(batch: unknown[], seq = 1) {
 
 type Collaborators = {
   runtime: { applyBatch: (batch: any) => unknown };
-  mayu: { setWriter: (writer: any) => void; clearWriter: () => void };
+  mayu: {
+    setWriter: (writer: any) => void;
+    clearWriter: () => void;
+    dispose?: () => void;
+  };
   endpoint: string;
   sleep?: (milliseconds: number) => Promise<void>;
   reload?: () => void;
@@ -94,6 +98,7 @@ function createConnection({
     reload,
     early,
     transferState: initialTransferState,
+    onRejected: mayu.dispose,
     applyBatch: async (batch) => {
       await runtime.applyBatch(batch);
     },
@@ -117,7 +122,96 @@ describe("session-connection", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
+
+  it.each([
+    ["APPLICATION_SESSION_REJECTED", "session has expired"],
+    ["REQUEST_ORIGIN_REJECTED", "server rejected this connection"],
+  ])("stops retries and clears transfer state on %s", async (code, notice) => {
+    setTransferState(new Blob(["old"]));
+    initInputStreamMock.mockRejectedValue(new StreamError("Rejected", code));
+    const mayu = { dispose: vi.fn(), clearWriter: vi.fn() };
+    const sleep = vi.fn();
+    await createConnection({
+      runtime: {} as any,
+      mayu: mayu as any,
+      endpoint: "/session",
+      sleep,
+    }).run();
+    expect(mayu.dispose).toHaveBeenCalledTimes(1);
+    expect(initInputStreamMock).toHaveBeenCalledTimes(1);
+    expect(sleep).not.toHaveBeenCalled();
+    expect(resetSessionEntirelyMock).not.toHaveBeenCalled();
+    expect(getTransferState()).toBeNull();
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+      notice,
+    );
+    document.querySelector('[role="alert"]')?.remove();
+  });
+
+  it("stops an established stream on SessionInvalidated", async () => {
+    initInputStreamMock.mockResolvedValue(
+      new ReadableStream({
+        start(controller) {
+          controller.enqueue(encode([["SessionInvalidated", null]]));
+          controller.close();
+        },
+      }),
+    );
+    initCallbackStreamMock.mockReturnValue({
+      writable: new WritableStream(),
+      failure: null,
+    });
+    const mayu = { dispose: vi.fn(), clearWriter: vi.fn(), setWriter: vi.fn() };
+    const sleep = vi.fn();
+    await createConnection({
+      runtime: { applyBatch: vi.fn() } as any,
+      mayu: mayu as any,
+      endpoint: "/session",
+      sleep,
+    }).run();
+    expect(mayu.dispose).toHaveBeenCalledTimes(1);
+    expect(sleep).not.toHaveBeenCalled();
+    expect(initInputStreamMock).toHaveBeenCalledTimes(1);
+    document.querySelector('[role="alert"]')?.remove();
+  });
+
+  it.each(["streaming", "fallback"])(
+    "stops retries on an origin rejection from the %s callback transport",
+    async (mode) => {
+      initInputStreamMock.mockResolvedValue(new ReadableStream());
+      const error = new StreamError("Rejected", "REQUEST_ORIGIN_REJECTED");
+      initCallbackStreamMock.mockReturnValue({
+        writable: new WritableStream({
+          start(controller) {
+            if (mode === "fallback") controller.error(error);
+          },
+        }),
+        failure: mode === "streaming" ? Promise.reject(error) : null,
+      });
+      const mayu = {
+        dispose: vi.fn(),
+        clearWriter: vi.fn(),
+        setWriter: vi.fn(),
+      };
+      const sleep = vi.fn();
+      await createConnection({
+        runtime: {} as any,
+        mayu: mayu as any,
+        endpoint: "/session",
+        sleep,
+      }).run();
+      expect(mayu.dispose).toHaveBeenCalledTimes(1);
+      expect(initInputStreamMock).toHaveBeenCalledTimes(1);
+      expect(sleep).not.toHaveBeenCalled();
+      expect(resetSessionEntirelyMock).not.toHaveBeenCalled();
+      expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+        "server rejected this connection",
+      );
+      document.querySelector('[role="alert"]')?.remove();
+    },
+  );
 
   it("falls back to retry sleep when session reset fails", async () => {
     const inputError = new Error("stream down");
@@ -151,6 +245,77 @@ describe("session-connection", () => {
     expect(resetSessionEntirelyMock).toHaveBeenCalledTimes(1);
     expect(sleepMock).toHaveBeenCalledWith(1000);
     expect(mayu.clearWriter).toHaveBeenCalled();
+  });
+
+  it.each([
+    ["APPLICATION_SESSION_REJECTED", "session has expired"],
+    ["REQUEST_ORIGIN_REJECTED", "server rejected this connection"],
+  ])(
+    "stops retries when replacement-session recovery returns %s",
+    async (code, notice) => {
+      setTransferState(new Blob(["old transfer"]));
+      initInputStreamMock.mockRejectedValue(
+        new StreamError("Session not found", "SESSION_NOT_FOUND"),
+      );
+      shouldResetSessionMock.mockReturnValue(true);
+      resetSessionEntirelyMock.mockRejectedValue(
+        new StreamError("Rejected", code),
+      );
+      const mayu = { dispose: vi.fn(), clearWriter: vi.fn() };
+      const sleep = vi.fn(async () => {
+        throw new Error("Recovery rejection must not retry");
+      });
+      await createConnection({
+        runtime: {} as any,
+        mayu: mayu as any,
+        endpoint: "/session",
+        sleep,
+      }).run();
+      expect(initInputStreamMock).toHaveBeenCalledTimes(1);
+      expect(resetSessionEntirelyMock).toHaveBeenCalledTimes(1);
+      expect(sleep).not.toHaveBeenCalled();
+      expect(mayu.dispose).toHaveBeenCalledOnce();
+      expect(mayu.clearWriter).toHaveBeenCalledOnce();
+      expect(getTransferState()).toBeNull();
+      expect(updateConnectionStatusMock).toHaveBeenLastCalledWith("expired");
+      expect(updateReconnectStatusMock).toHaveBeenLastCalledWith(null);
+      expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+        notice,
+      );
+      document.querySelector('[role="alert"]')?.remove();
+    },
+  );
+
+  it("performs the requested document redirect when recovery rejects authorization", async () => {
+    const replace = vi.fn();
+    vi.stubGlobal("window", { location: { replace } });
+    initInputStreamMock.mockRejectedValue(
+      new StreamError("Session not found", "SESSION_NOT_FOUND"),
+    );
+    shouldResetSessionMock.mockReturnValue(true);
+    resetSessionEntirelyMock.mockRejectedValue(
+      new StreamError(
+        "Rejected",
+        "APPLICATION_SESSION_REJECTED",
+        "/login?expired=1",
+      ),
+    );
+    const mayu = { dispose: vi.fn(), clearWriter: vi.fn() };
+    const sleep = vi.fn(async () => {
+      throw new Error("Recovery rejection must not retry");
+    });
+    await createConnection({
+      runtime: {} as any,
+      mayu: mayu as any,
+      endpoint: "/session",
+      sleep,
+    }).run();
+    expect(mayu.dispose).toHaveBeenCalledOnce();
+    expect(replace).toHaveBeenCalledWith("/login?expired=1");
+    expect(initInputStreamMock).toHaveBeenCalledTimes(1);
+    expect(resetSessionEntirelyMock).toHaveBeenCalledTimes(1);
+    expect(sleep).not.toHaveBeenCalled();
+    expect(document.querySelector('[role="alert"]')).toBeNull();
   });
 
   it("routes TransferFailed into session recovery", async () => {

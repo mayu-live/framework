@@ -10,6 +10,9 @@ export const PROTOCOL_VERSION = "2";
 // Names the last batch a reconnecting page applied.
 export const LAST_BATCH_HEADER = "mayu-last-batch";
 
+export const REQUEST_ORIGIN_REJECTED = "REQUEST_ORIGIN_REJECTED";
+export const APPLICATION_SESSION_REJECTED = "APPLICATION_SESSION_REJECTED";
+
 export const PING_INTERVAL = 4_000;
 
 // Continuous events like scroll and pointermove are sent at most this often

@@ -1,5 +1,9 @@
 import { UnreadableBatchError } from "../protocol/batch-codec";
 import type { Batch, CommandHandlers } from "../protocol/commands";
+import {
+  APPLICATION_SESSION_REJECTED,
+  REQUEST_ORIGIN_REJECTED,
+} from "../protocol/constants";
 import { updateConnectionStatus, updateReconnectStatus } from "../ui/status";
 import runAttempt from "./attempt";
 import type { EarlyStream } from "./command-stream";
@@ -29,6 +33,8 @@ type SessionConnectionOptions = {
   early?: EarlyStream | null;
   sleep?: (milliseconds: number) => Promise<void>;
   reload?: () => void;
+  // Called once when the server rejects the session for good.
+  onRejected?: () => void;
 };
 
 // Keeps the session connected: runs one connection attempt after another,
@@ -40,6 +46,7 @@ export default class SessionConnection {
   #applyBatch: (batch: Batch) => Promise<void>;
   #sleep: (milliseconds: number) => Promise<void>;
   #reload: () => void;
+  #onRejected: () => void;
   // The encrypted session a stopping server handed over, held until another
   // server has resumed it.
   #transferState: Blob | null;
@@ -67,8 +74,10 @@ export default class SessionConnection {
     early = null,
     sleep: sleepFn,
     reload = () => location.reload(),
+    onRejected = () => {},
   }: SessionConnectionOptions) {
     this.#reload = reload;
+    this.#onRejected = onRejected;
     this.#early = early;
     this.#endpoint = endpoint;
     this.#outbox = outbox;
@@ -128,6 +137,17 @@ export default class SessionConnection {
               );
             }
 
+            const invalidation = batch.find(
+              (command) => command[0] === "SessionInvalidated",
+            );
+            if (invalidation) {
+              throw new StreamError(
+                "Session expired",
+                APPLICATION_SESSION_REJECTED,
+                invalidation[1] as string | null,
+              );
+            }
+
             await this.#applyBatch(batch);
             this.#applied(seq);
           },
@@ -136,6 +156,7 @@ export default class SessionConnection {
         retryDelay = backoff.ended();
         this.#reportDisconnected();
       } catch (error: unknown) {
+        if (await this.#rejected(error)) return;
         backoff.failed();
         this.#reportDisconnected();
 
@@ -171,6 +192,7 @@ export default class SessionConnection {
             backoff.sessionReset();
             continue;
           } catch (resetError) {
+            if (await this.#rejected(resetError)) return;
             console.error("Session reset failed", resetError);
           }
         }
@@ -209,5 +231,26 @@ export default class SessionConnection {
     updateConnectionStatus(
       this.#transferState ? "transferring" : "disconnected",
     );
+  }
+
+  // The application or the origin check refused the session. Retrying gets
+  // the same answer, so the connection stops for good and the page goes
+  // where the server said, or tells the user to reload.
+  async #rejected(error: unknown): Promise<boolean> {
+    if (
+      !(error instanceof StreamError) ||
+      (error.code !== APPLICATION_SESSION_REJECTED &&
+        error.code !== REQUEST_ORIGIN_REJECTED)
+    )
+      return false;
+    this.#transferState = null;
+    updateConnectionStatus("expired");
+    updateReconnectStatus(null);
+    this.#onRejected();
+    const { default: showSessionRejected } = await import(
+      "../ui/session-rejected"
+    );
+    showSessionRejected(error.code, error.location);
+    return true;
   }
 }

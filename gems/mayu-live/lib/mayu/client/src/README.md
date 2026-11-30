@@ -85,7 +85,7 @@ modules the way `main.ts` does so a test can drive them through one object.
    | `RenderError`, `ReloadSucceeded`                                   | `ui/error-overlay.ts`                               |
    | `Transfer`                                                         | `connection/session-connection.ts`                  |
    | `ViewTransition`                                                   | `dispatch.ts` (it carries a batch)                  |
-   | `TransferFailed`                                                   | `connection/session-connection.ts`, before dispatch |
+   | `TransferFailed`, `SessionInvalidated`                             | `connection/session-connection.ts`, before dispatch |
 
 `main.ts` merges these into one table typed as
 `CommandHandlers<DispatchedCommandName>`, so a command without a handler, or a

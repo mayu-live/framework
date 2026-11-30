@@ -54,7 +54,7 @@ class Mayu::Server::SessionStreamTest < Minitest::Test
       session =
         Mayu::Session.new(
           environment:,
-          request_info: Mayu::Session::RequestInfo.new(path: "/missing", headers: {}, http2: false)
+          request_info: Mayu::Session::RequestInfo.new(origin: "https://app.example", path: "/missing", headers: {}, http2: false)
         )
 
       yield app, session, task
@@ -234,7 +234,7 @@ class Mayu::Server::SessionStreamTest < Minitest::Test
       copy =
         Mayu::Session.new(
           environment: app.instance_variable_get(:@environment),
-          request_info: Mayu::Session::RequestInfo.new(path: "/missing", headers: {}, http2: false)
+          request_info: Mayu::Session::RequestInfo.new(origin: "https://app.example", path: "/missing", headers: {}, http2: false)
         )
       id = session.id
       copy.define_singleton_method(:id) { id }

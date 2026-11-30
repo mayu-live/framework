@@ -92,4 +92,46 @@ describe("session-recovery", () => {
       "Missing x-mayu-session-id header during session reset",
     );
   });
+
+  it.each([null, "/login?expired=1"])(
+    "preserves authorization rejection with destination %s without changing the page",
+    async (location) => {
+      const html = document.documentElement.outerHTML;
+      const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+        new Response(
+          JSON.stringify({ code: "APPLICATION_SESSION_REJECTED", location }),
+          {
+            status: 403,
+            headers: { "content-type": "application/json" },
+          },
+        ),
+      );
+      await expect(resetSessionEntirely()).rejects.toEqual(
+        expect.objectContaining({
+          name: "StreamError",
+          code: "APPLICATION_SESSION_REJECTED",
+          location,
+        }),
+      );
+      const options = fetch.mock.calls[0][1]!;
+      const headers = new Headers(options.headers);
+      expect(headers.get("accept")).toBe("text/html");
+      expect(headers.get("x-mayu-session-recovery")).toBe("1");
+      expect(document.documentElement.outerHTML).toBe(html);
+    },
+  );
+
+  it("keeps ordinary HTTP failures distinct from authorization rejection", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response("Unavailable", { status: 503 }),
+    );
+    await expect(resetSessionEntirely()).rejects.toEqual(
+      expect.objectContaining({
+        name: "StreamError",
+        message: "Session reset failed",
+        code: null,
+        location: null,
+      }),
+    );
+  });
 });
