@@ -143,6 +143,41 @@ class Mayu::Server::ControllerTest < Minitest::Test
     worker_pids.each { |pid| assert_process_gone(pid) }
   end
 
+  def test_worker_that_fails_to_start_stops_the_server
+    failure = File.join(@root, "fail-startup")
+    File.write(failure, "")
+    start_server(ready: false, startup_failure: failure)
+    status = nil
+    wait_until(timeout: 5) { status = Process.waitpid2(@pid, Process::WNOHANG)&.last }
+    group = @pid
+    @pid = nil
+    refute(status.success?, logs)
+    assert_includes(logs, "Test startup failure")
+    # The container may have forked the next worker before startup gave up.
+    assert_operator(Dir.glob(File.join(@root, "starting-*")).size, :<=, 2)
+    assert_raises(Errno::ESRCH) { Process.kill(0, -group) }
+  end
+
+  def test_restart_keeps_the_old_workers_when_a_new_one_fails_to_start
+    failure = File.join(@root, "fail-startup")
+    start_server(startup_failure: failure)
+    worker = worker_pids.first
+    File.write(failure, "")
+    Process.kill(:HUP, @pid)
+    wait_until { logs.include?("Restart failed") }
+    Process.kill(0, worker)
+    Async do |task|
+      client = new_client
+      task.with_timeout(3) do
+        assert_equal(200, client.get("/pid").tap(&:read).status)
+      end
+    ensure
+      client&.close
+    end.wait
+    Process.kill(:INT, @pid)
+    assert_parent_exits(timeout: 3)
+  end
+
   def test_drain_rejects_new_requests_and_closes_listeners
     start_server(delay: 0.5, metrics: true)
     Async do |task|
@@ -260,13 +295,13 @@ class Mayu::Server::ControllerTest < Minitest::Test
 
   private
 
-  def start_server(count: 1, delay: 0, timeout: 10, startup_delay: 0, ready: true, metrics: false, transfer_failure: nil, trusted_proxy: false)
+  def start_server(count: 1, delay: 0, timeout: 10, startup_delay: 0, ready: true, metrics: false, transfer_failure: nil, trusted_proxy: false, startup_failure: nil)
     @pid = Process.spawn(
       {"ASYNC_CONTAINER_PROCESSOR_COUNT" => count.to_s, "WEB_CONCURRENCY" => "99",
        "TEST_DRAIN_DELAY" => delay.to_s, "TEST_DRAIN_TIMEOUT" => timeout.to_s,
        "TEST_STARTUP_DELAY" => startup_delay.to_s, "TEST_METRICS" => metrics.to_s,
        "TEST_TRANSFER_FAILURE" => transfer_failure,
-       "TEST_TRUSTED_PROXY" => trusted_proxy.to_s,
+       "TEST_TRUSTED_PROXY" => trusted_proxy.to_s, "TEST_STARTUP_FAILURE" => startup_failure,
        "CONSOLE_LEVEL" => "info", "CONSOLE_OUTPUT" => nil},
       RbConfig.ruby, "-W0", "-rbundler/setup", FIXTURE, @root,
       pgroup: true, out: File.join(@root, "server.log"), err: [:child, :out]

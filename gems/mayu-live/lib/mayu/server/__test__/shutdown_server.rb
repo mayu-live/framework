@@ -65,6 +65,8 @@ class ShutdownTestController < Mayu::Server::Controller
   def load_environment(**options)
     File.write(File.join(@config.root, "starting-#{Process.pid}"), "starting")
     sleep ENV.fetch("TEST_STARTUP_DELAY", "0").to_f
+    failure = ENV["TEST_STARTUP_FAILURE"]
+    raise "Test startup failure" if failure && File.exist?(failure)
     super
   end
 end

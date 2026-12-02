@@ -53,6 +53,9 @@ module Mayu
     rescue Errno::EADDRINUSE, MissingLocalhostGemError => e
       puts format("\e[3;31m %s \e[0m", e.message)
       exit 1
+    rescue Async::Container::SetupError
+      puts "\e[3;31m A worker failed to start; see the error above. \e[0m"
+      exit 1
     ensure
       Console.logger.info(self, "Stopped server")
     end

@@ -22,6 +22,20 @@ require_relative "../warning_filter"
 module Mayu
   class Server
     class Controller < Async::Container::Controller
+      # async-container restarts a worker that exits before it is ready at
+      # once and waits for readiness forever. A worker that could not start,
+      # because a start hook raised, say, fails the same way every time, so
+      # startup gives up on the first failure instead.
+      class Container < Async::Container::Forked
+        def wait_until_ready
+          loop do
+            sleep
+            return false if failed?
+            return true if status?(:ready)
+          end
+        end
+      end
+
       def initialize(
         config:,
         endpoint:,
@@ -41,7 +55,7 @@ module Mayu
       end
 
       def create_container
-        Async::Container::Forked.new
+        Container.new
       end
 
       def start
@@ -64,7 +78,13 @@ module Mayu
             begin
               @container.wait
             rescue Async::Container::Restart
-              restart
+              begin
+                restart
+              rescue Async::Container::SetupError
+                # restart has stopped the new workers; the old ones keep
+                # serving.
+                Console.logger.error(self, "Restart failed: a new worker could not start")
+              end
             end
           end
         rescue Interrupt
