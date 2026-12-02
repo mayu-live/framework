@@ -55,8 +55,9 @@ module Database
     # Runs in each worker. Returns the listener, whose `stop` also closes the
     # worker's connections.
     def start_listener
-      warn_about_pending_migrations
-      @listener = Listener.start(url, on_stop: -> { disconnect })
+      connected = warn_about_pending_migrations
+      # Already reported: the listener stays quiet until it connects.
+      @listener = Listener.start(url, on_stop: -> { disconnect }, failing: !connected)
     end
 
     # Calls the block with the payload of every NOTIFY on `channel` until the
@@ -71,13 +72,16 @@ module Database
 
     # A database that is down must not keep the worker from starting. Pages
     # that query it fail until it is up, and the listener reconnects by
-    # itself.
+    # itself. Returns whether it could connect.
     def warn_about_pending_migrations
-      return if Sequel::Migrator.is_current?(@db, MIGRATIONS_DIR)
+      unless Sequel::Migrator.is_current?(@db, MIGRATIONS_DIR)
+        Console.logger.warn(self, "The database has pending migrations. Run bin/db migrate.")
+      end
 
-      Console.logger.warn(self, "The database has pending migrations. Run bin/db migrate.")
+      true
     rescue Sequel::DatabaseConnectionError => error
       Console.logger.warn(self, "Could not connect to the database. Pages that use it fail until it is up.\n#{error.message}")
+      false
     end
   end
 end

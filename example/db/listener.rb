@@ -14,16 +14,18 @@ module Database
     WAIT_SECONDS = 0.5
     RECONNECT_SECONDS = 1
 
-    def self.start(url, on_stop: nil)
-      new(url, on_stop:).tap(&:start)
+    # `failing: true` when the outage was already reported: the listener
+    # then only says when it connects.
+    def self.start(url, on_stop: nil, failing: false)
+      new(url, on_stop:, failing:).tap(&:start)
     end
 
-    def initialize(url, on_stop: nil)
+    def initialize(url, on_stop: nil, failing: false)
       @url = url
       @on_stop = on_stop
       @subscribers = Hash.new { |hash, channel| hash[channel] = Set.new }
       @commands = []
-      @failing = false
+      @failing = failing
     end
 
     def start
