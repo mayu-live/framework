@@ -35,7 +35,17 @@ class Mayu::Server::AppTest < Minitest::Test
     def GET(_request) = raise "handler boom"
   end
 
-  Match = Data.define(:page, :handler, :params)
+  MatchedRoute = Data.define(:page_module_id)
+  Match = Data.define(:page, :handler, :params) do
+    def route = MatchedRoute.new(page && "app:/pages/+page.haml")
+  end
+  # A page whose module raises when it is loaded.
+  FailingPageMatch = Data.define do
+    def route = MatchedRoute.new("app:/pages/+page.haml")
+    def page = raise("could not connect to the database")
+    def handler = nil
+    def params = {}
+  end
   Environment = Data.define(:module_provider)
   Session = Data.define(:styles)
   Provider =
@@ -342,6 +352,17 @@ class Mayu::Server::AppTest < Minitest::Test
     assert_equal(404, response.status)
     assert_equal("file not found", response.body.join)
     assert_empty(stored)
+  end
+
+  # The session renders the app's error page when the page fails to load, so
+  # the request must reach it without loading the page first.
+  def test_a_page_that_fails_to_load_still_starts_a_session
+    stored, response =
+      start_page("/page", "text/html", route_status: 500, match: FailingPageMatch.new)
+
+    assert_equal(500, response.status)
+    assert_equal("<html></html>", response.body.join)
+    assert_equal(1, stored.size)
   end
 
   def test_missing_pages_render_the_not_found_page_for_browsers
@@ -740,10 +761,10 @@ class Mayu::Server::AppTest < Minitest::Test
     app.send(:handle_provider_route, Request.new(method, path, headers, ""))
   end
 
-  def start_page(path, accept, route_status: 200)
+  def start_page(path, accept, route_status: 200, match: Match.new(Page, nil, {}))
     router = Module.new
     router.define_singleton_method(:match) do |match_path|
-      Match.new(Page, nil, {}) if match_path == "/page"
+      match if match_path == "/page"
     end
     exports = Module.new
     exports.const_set(:Default, router)

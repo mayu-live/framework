@@ -237,9 +237,16 @@ module Mayu
 
         provider = @environment.module_provider
         return true unless provider
-        return true if Klenod::Router.new(provider).match(request.path)&.page
+        return true if page_route?(Klenod::Router.new(provider).match(request.path))
 
         browser_navigation?(request)
+      end
+
+      # Whether the route has a page, without loading it. Loading can fail,
+      # as when a model reads its table's schema while the database is down,
+      # and the session shows the app's error page for that.
+      def page_route?(match)
+        !match&.route&.page_module_id.nil?
       end
 
       # Only browser navigations keep a live session, so scripted clients like
@@ -285,7 +292,7 @@ module Mayu
       end
 
       def html_page_request?(request, match)
-        return false unless match.page
+        return false unless page_route?(match)
         unless %w[GET HEAD POST].include?(request.method.to_s.upcase)
           return false
         end

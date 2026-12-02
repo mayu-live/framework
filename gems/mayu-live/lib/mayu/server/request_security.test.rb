@@ -7,7 +7,10 @@ require_relative "app"
 require "mayu/test"
 
 class Mayu::Server::RequestSecurityTest < Minitest::Test
-  Match = Data.define(:page, :handler, :params)
+  MatchedRoute = Data.define(:page_module_id)
+  Match = Data.define(:page, :handler, :params) do
+    def route = MatchedRoute.new(page && "app:/pages/+page.haml")
+  end
   Provider = Data.define(:exports_module) do
     def entry(name) = name
     def exports(_) = exports_module
