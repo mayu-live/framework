@@ -55,10 +55,7 @@ module Database
     # Runs in each worker. Returns the listener, whose `stop` also closes the
     # worker's connections.
     def start_listener
-      unless Sequel::Migrator.is_current?(@db, MIGRATIONS_DIR)
-        Console.logger.warn(self, "The database has pending migrations. Run bin/db migrate.")
-      end
-
+      warn_about_pending_migrations
       @listener = Listener.start(url, on_stop: -> { disconnect })
     end
 
@@ -68,6 +65,19 @@ module Database
       raise "Database.listen needs DATABASE_URL" unless @listener
 
       @listener.subscribe(channel, &)
+    end
+
+    private
+
+    # A database that is down must not keep the worker from starting. Pages
+    # that query it fail until it is up, and the listener reconnects by
+    # itself.
+    def warn_about_pending_migrations
+      return if Sequel::Migrator.is_current?(@db, MIGRATIONS_DIR)
+
+      Console.logger.warn(self, "The database has pending migrations. Run bin/db migrate.")
+    rescue Sequel::DatabaseConnectionError => error
+      Console.logger.warn(self, "Could not connect to the database. Pages that use it fail until it is up.\n#{error.message}")
     end
   end
 end

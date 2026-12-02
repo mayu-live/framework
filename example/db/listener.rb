@@ -23,6 +23,7 @@ module Database
       @on_stop = on_stop
       @subscribers = Hash.new { |hash, channel| hash[channel] = Set.new }
       @commands = []
+      @failing = false
     end
 
     def start
@@ -64,6 +65,11 @@ module Database
       loop do
         connection = PG.connect(@url)
 
+        if @failing
+          @failing = false
+          Console.logger.info(self, "LISTEN connection established")
+        end
+
         begin
           # A new connection listens to nothing, so earlier commands no
           # longer apply.
@@ -82,7 +88,17 @@ module Database
       # Any error, not only PG::Error: if this task ended, every `subscribe`
       # would wait forever.
       rescue => error
-        Console.logger.warn(self, "Lost the LISTEN connection, reconnecting", error)
+        # Once per outage, not once a second while the database is down.
+        unless @failing
+          @failing = true
+          message = "No LISTEN connection, retrying every #{RECONNECT_SECONDS}s"
+          # A refused connection needs no backtrace.
+          if error.is_a?(PG::ConnectionBad)
+            Console.logger.warn(self, "#{message}\n#{error.message}")
+          else
+            Console.logger.warn(self, message, error)
+          end
+        end
         sleep RECONNECT_SECONDS
       end
     end
