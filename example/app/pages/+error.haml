@@ -2,10 +2,16 @@
   Heading = import("/components/Layout/Heading")
   Link = import("/components/UI/Link")
 
-%article
+%article.center
   %Heading(level=2)
     Something went wrong
   %p
     We could not load this page. Please try again, or return to the start page.
   %Link(href="/")
     Go to the start page
+
+:css
+  .center {
+    margin-inline: auto;
+    text-align: center;
+  }
