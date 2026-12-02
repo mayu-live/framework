@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 MarkdownHeading = import("/components/Markdown/Heading")
 MarkdownCodeBlock = import("/components/Markdown/CodeBlock")
 MarkdownListItem = import("/components/Markdown/ListItem")

@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 Calculator = import("./Calculator.haml")
 
 def press(screen, *names)

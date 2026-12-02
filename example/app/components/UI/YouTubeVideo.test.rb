@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 YouTubeVideo = import("./YouTubeVideo.haml")
 
 def iframe_src(**props)

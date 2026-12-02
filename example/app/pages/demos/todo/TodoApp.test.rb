@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 TodoApp = import("./TodoApp.haml")
 
 def test_manages_todos

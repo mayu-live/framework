@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 Page = import("./+page.haml")
 
 def test_shows_the_mayu_version

@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 Pagination = import("./Pagination.haml")
 
 def render_pagination(page:, total_pages:, total: total_pages * 24)

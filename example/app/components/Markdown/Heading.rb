@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 Heading = import("/components/Layout/Heading")
 
 class MarkdownHeadingBase < Mayu::Component::Base

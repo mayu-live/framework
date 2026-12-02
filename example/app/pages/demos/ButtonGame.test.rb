@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 ButtonGame = import("./ButtonGame.haml")
 
 def test_updates_the_button_after_a_click
