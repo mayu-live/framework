@@ -167,7 +167,7 @@ module Mayu
 
       Console.logger.info(
         self,
-        event: Event.new(:initializing, session_id: @id, path: @request_info.path)
+        event: Event.new(:initializing, session_id: @id, path: @request_info.path, origin:)
       )
 
       yield info if block_given?
@@ -613,7 +613,7 @@ module Mayu
           Runtime::Commands::InspectResult[id, inspect_engine(query)]
         )
       in Events::NavigateEvent[id:, path:]
-        Console.logger.info(self, event: Event.new(:navigating, session_id: @id, path:))
+        Console.logger.info(self, event: Event.new(:navigating, session_id: @id, path:, origin:))
 
         @environment.metrics.navigations_total.increment
 

@@ -31,9 +31,9 @@ module Mayu
         timed_out
       ].freeze
 
-      attr_reader :action, :session_id, :path, :flushed
+      attr_reader :action, :session_id, :path, :origin, :flushed
 
-      def initialize(action, session_id:, path: nil, flushed: nil)
+      def initialize(action, session_id:, path: nil, origin: nil, flushed: nil)
         unless ACTIONS.include?(action)
           raise ArgumentError, "unknown session event action: #{action.inspect}"
         end
@@ -41,11 +41,12 @@ module Mayu
         @action = action
         @session_id = session_id.to_s
         @path = path
+        @origin = origin
         @flushed = flushed
       end
 
       def to_hash
-        {type: TYPE, action: @action, session_id: @session_id, path: @path, flushed: @flushed}.compact
+        {type: TYPE, action: @action, session_id: @session_id, path: @path, origin: @origin, flushed: @flushed}.compact
       end
     end
   end

@@ -61,14 +61,30 @@ module Console
           id = paint(:mayu_session_id, event[:session_id])
 
           line = "#{paint(style, verb)} #{id}"
-          line += " at #{paint(:mayu_session_path, event[:path])}" if action == :initializing
-          line += " to #{paint(:mayu_session_path, event[:path])}" if action == :navigating
+          line += " at #{path(event)}" if action == :initializing
+          line += " to #{path(event)}" if action == :navigating
           line += paint(:mayu_session_resuming, " before flushing") if event[:flushed] == false
 
           stream.puts line
         end
 
         private
+
+        # On a terminal the path links to the page through an OSC 8
+        # hyperlink, so a click opens it. Log files get the bare path.
+        def path(event)
+          text = paint(:mayu_session_path, event[:path])
+          origin = event[:origin]
+          return text unless @terminal.colors? && origin && event[:path].to_s.start_with?("/")
+
+          "\e]8;;#{url_safe(origin + event[:path])}\e\\#{text}\e]8;;\e\\"
+        end
+
+        # The path comes from the browser: percent-encode anything that
+        # could end the escape sequence or write to the terminal.
+        def url_safe(url)
+          url.b.gsub(/[^\x21-\x7e]/) { "%%%02X" % it.ord }
+        end
 
         def paint(style, text)
           return text.to_s unless style

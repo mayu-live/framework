@@ -43,6 +43,29 @@ class Mayu::Session::EventTest < Minitest::Test
     assert_equal(distinct.uniq, distinct, "expected the other steps to differ: #{colours}")
   end
 
+  def test_terminals_link_the_path_to_the_page
+    initializing = Mayu::Session::Event.new(:initializing, session_id: ID, path: "/demos/kanban", origin: "https://localhost:9292")
+    navigating = Mayu::Session::Event.new(:navigating, session_id: ID, path: "/demos", origin: "https://localhost:9292")
+
+    assert_match(%r{\e\]8;;https://localhost:9292/demos/kanban\e\\.*/demos/kanban.*\e\]8;;\e\\}, render(initializing))
+    assert_match(%r{\e\]8;;https://localhost:9292/demos\e\\.*/demos.*\e\]8;;\e\\}, render(navigating))
+  end
+
+  def test_the_link_encodes_what_could_break_out_of_it
+    event = Mayu::Session::Event.new(:navigating, session_id: ID, path: "/a b\e\\ä", origin: "https://localhost:9292")
+
+    assert_includes(render(event), "\e]8;;https://localhost:9292/a%20b%1B\\%C3%A4\e\\")
+  end
+
+  def test_log_files_get_no_link
+    output = StringIO.new
+    event = Mayu::Session::Event.new(:navigating, session_id: ID, path: "/demos", origin: "https://localhost:9292")
+    Console::Logger.new(Console::Output::Text.new(output)).info("session", event:)
+
+    assert_includes(output.string, "Navigating session #{ID} to /demos")
+    refute_includes(output.string, "\e]8;;")
+  end
+
   def test_an_unflushed_stream_says_so
     finished = Mayu::Session::Event.new(:stream_finished, session_id: ID, flushed: true)
     unflushed = Mayu::Session::Event.new(:stream_finished, session_id: ID, flushed: false)
