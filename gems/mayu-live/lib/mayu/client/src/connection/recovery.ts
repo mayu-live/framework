@@ -45,18 +45,21 @@ export async function resetSessionEntirely() {
     }),
   ]);
 
-  // The application may refuse to start a new session and name a page to
-  // go to instead. The document stays as it is.
-  if (!res.ok) {
+  const sessionId = res.headers.get("x-mayu-session-id");
+
+  // A page whose first render failed (500) or whose route is missing (404)
+  // still comes with a live session, so it replaces the document like any
+  // other. Without one, the application may have refused to start a new
+  // session and named a page to go to instead. The document stays as it is.
+  if (!sessionId && !res.ok) {
     throw await streamErrorFromResponse(res, "Session reset failed");
   }
-
-  const html = await res.text();
-  const sessionId = res.headers.get("x-mayu-session-id");
 
   if (!sessionId) {
     throw new Error("Missing x-mayu-session-id header during session reset");
   }
+
+  const html = await res.text();
 
   await withViewTransition(
     document as unknown as ViewTransitionRoot,

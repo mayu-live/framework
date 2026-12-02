@@ -81,6 +81,23 @@ describe("session-recovery", () => {
     expect(mayuRoot()!.querySelector("mayu-exception")).toBeNull();
   });
 
+  it.each([500, 404])(
+    "replaces the page with a %i page that has a session",
+    async (status) => {
+      document.body.innerHTML = "<p>old</p>";
+      vi.spyOn(globalThis, "fetch").mockResolvedValue(
+        new Response(
+          "<!DOCTYPE html>\n<html><head></head><body><p>Something went wrong</p></body></html>",
+          { status, headers: { "x-mayu-session-id": "next" } },
+        ),
+      );
+
+      await expect(resetSessionEntirely()).resolves.toBe("/.mayu/session/next");
+
+      expect(document.body.innerHTML).toBe("<p>Something went wrong</p>");
+    },
+  );
+
   it("raises when reset response is missing x-mayu-session-id", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response("<!DOCTYPE html>\n<html></html>", {
