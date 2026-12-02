@@ -11,7 +11,8 @@ module Mayu
   # through Mayu, its gems and Ruby itself, so error reports can list the
   # former and only count the latter.
   module Backtrace
-    FRAMEWORK_FRAME = %r{/gems/|/vendor/bundle/|<internal:}
+    # Klenod generates the virtual: modules, such as the router.
+    FRAMEWORK_FRAME = %r{/gems/|/vendor/bundle/|<internal:|\Avirtual:}
 
     def self.framework_frame?(frame)
       FRAMEWORK_FRAME.match?(frame.to_s)

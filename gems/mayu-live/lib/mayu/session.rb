@@ -8,6 +8,7 @@
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 require_relative "runtime"
+require_relative "runtime/render_error_event"
 require_relative "session/context"
 require_relative "session/event"
 require_relative "session/token"
@@ -717,7 +718,12 @@ module Mayu
       # The error page would route the same path and fail the same way.
       raise
     rescue => error
-      Console.logger.error(self, error)
+      # Logged like a render error: the app's frames, not the dozens through
+      # the build graph and the router, nor the same frames again for a
+      # wrapped error's cause.
+      provider.rewrite_exception(error) if provider.respond_to?(:rewrite_exception)
+      event = Runtime::RenderErrorEvent.for(error, component: nil, provider:)
+      Console.logger.error(self, event:)
       resolved_page = router.error(path, error:)
       raise unless resolved_page
 

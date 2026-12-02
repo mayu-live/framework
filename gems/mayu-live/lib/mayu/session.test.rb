@@ -974,6 +974,44 @@ class Mayu::SessionTest < Minitest::Test
     end
   end
 
+  def test_a_page_that_fails_to_load_is_logged_with_its_app_frames
+    Dir.mktmpdir("mayu-klenod-error") do |root|
+      pages = File.join(root, "app", "pages")
+      FileUtils.mkdir_p(pages)
+      File.write(File.join(root, "app", "root.haml"), "%slot\n")
+      File.write(File.join(pages, "+page.rb"), <<~RUBY)
+        def self.connect = raise("could not connect")
+
+        begin
+          connect
+        rescue => error
+          raise ArgumentError, "wrapped: \#{error.message}"
+        end
+      RUBY
+      File.write(File.join(pages, "+error.haml"), "%p= $error.message\n")
+
+      output = StringIO.new
+      previous_logger = Console.logger
+      Console.logger = Console::Logger.new(Console::Output::Text.new(output))
+      provider = Mayu::Build::Configuration.new(root:).development_provider
+      env = FakeEnvironment.new(module_provider: provider)
+      request_info =
+        Mayu::Session::RequestInfo.new(origin: "https://app.example", path: "/", headers: {}, http2: false)
+
+      Mayu::Session.new(environment: env, request_info: request_info)
+
+      log = output.string
+      assert_includes(log, "ArgumentError: wrapped: could not connect")
+      assert_includes(log, "/app/pages/+page.rb:6")
+      assert_match(/\d+ more frames through Mayu/, log)
+      refute_includes(log, "/gems/")
+      refute_includes(log, "virtual:/router.rb")
+      refute_includes(log, "Caused by")
+    ensure
+      Console.logger = previous_logger
+    end
+  end
+
   def test_a_page_that_fails_to_render_falls_back_to_the_error_page
     with_failing_page(error_page: true) do |provider|
       env = FakeEnvironment.new(module_provider: provider)
