@@ -14,13 +14,20 @@ module Mayu
         @values[key]
       end
 
+      # The variable always holds what was written to it, but writing a value
+      # equal to the one it held doesn't schedule a render. Equal is ==, which
+      # may ignore what a value renders: a Sequel model compares only its own
+      # columns, not its loaded associations. A value mutated in place and
+      # assigned to itself is equal to itself. Call rerender! after either.
       def []=(key, value)
         @owner&.send(:__before_state_update!) if @owner&.respond_to?(
           :__before_state_update!,
           true
         )
+        unchanged = @values.key?(key) && @values[key] == value
+
         @values[key] = value
-        @owner&.send(:update!, value)
+        @owner&.send(:update!, value) unless unchanged
       end
 
       def bind(owner)

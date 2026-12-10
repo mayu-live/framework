@@ -62,6 +62,32 @@
 
     Should return `true` or `false`.
 
+    **`def props_changed(prev_props)`**
+
+    Called when a parent passes props that differ from the previous ones,
+    before the component renders them. `$name` reads the new props, and
+    `prev_props` holds the old ones.
+
+    State written here shows up in the render that follows and does not
+    queue another one. Assigning a state variable the value it already holds
+    does nothing, so `@width = $width` needs no guard.
+
+    ```haml
+    :ruby
+      def initialize
+        @width = $width
+        @cells = Array.new($width)
+      end
+
+      def props_changed(prev_props)
+        @width = $width
+        @cells = Array.new($width) if prev_props[:width] != $width
+      end
+    ```
+
+    It is not called for the first render (use `initialize`), local state
+    updates, or context changes.
+
     **`def did_update(prev_props)`**
 
     Called after a parent-driven prop update has rendered, with the props
@@ -80,11 +106,8 @@
       end
     ```
 
-    **`def self.get_derived_state_from_props(props, state)`**
-
-    Should return `nil` or new state.
-
-    [React documentation: getDerivedStateFromProps](https://reactjs.org/docs/react-component.html#static-getderivedstatefromprops)
+    Use `props_changed` for state that follows from props, and `did_update`
+    for slow work, such as fetching, that should not hold up the render.
 
 :css
   Card {

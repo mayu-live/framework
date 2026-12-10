@@ -85,6 +85,8 @@ module Mayu
           @replacing_instance = false
           @handling_render_error = false
           @rerender_requested_during_error = false
+          @applying_props = false
+          @props_changed_state = false
           @mount_after_render = false
           # Attached in #start, since subtrees built here may be discarded.
           @ref = @descriptor.ref
@@ -216,6 +218,10 @@ module Mayu
               @descriptor.props.freeze
             )
             update_ref(@descriptor.ref)
+
+            if previous_props && previous_props != @descriptor.props
+              skip_render = false if apply_props_changed(previous_props)
+            end
           end
 
           return if skip_render
@@ -259,6 +265,26 @@ module Mayu
             @engine.component_error(error, self)
             raise
           end
+        end
+
+        # Runs props_changed(prev_props) before rendering new props from the
+        # parent, so state derived from props is current in this render. State
+        # written by the hook is rendered by this update instead of queueing
+        # another one. Returns whether the hook changed state.
+        def apply_props_changed(previous_props)
+          return false unless @instance.respond_to?(:props_changed)
+
+          @applying_props = true
+          @props_changed_state = false
+          begin
+            @instance.props_changed(previous_props)
+          rescue => error
+            raise UnhandledRenderError.new(error, self)
+          end
+          @props_changed_state
+        ensure
+          @applying_props = false
+          @props_changed_state = false
         end
 
         # The same descriptor object means the same props and children. State
@@ -371,6 +397,8 @@ module Mayu
           @replacing_instance = false
           @handling_render_error = false
           @rerender_requested_during_error = false
+          @applying_props = false
+          @props_changed_state = false
           @ref = nil
         end
 
@@ -625,7 +653,9 @@ module Mayu
               instance.instance_variable_get(:@__view_transition)
             )
           end
-          if @handling_render_error
+          if @applying_props
+            @props_changed_state = true
+          elsif @handling_render_error
             @rerender_requested_during_error = true
           else
             engine.enqueue_update(self)

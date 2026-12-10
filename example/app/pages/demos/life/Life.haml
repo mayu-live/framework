@@ -33,10 +33,23 @@
     @width = $width
     @height = $height
     @grid = self.class.init_grid(@width, @height)
-    @reset_version = $reset_version
-    @randomize_version = $randomize_version
-    @step_version = $step_version
     neighbor_positions
+  end
+
+  # The controls signal reset, randomize and step by bumping a version prop.
+  def props_changed(prev_props)
+    @width = $width
+    @height = $height
+
+    if prev_props[:width] != $width || prev_props[:height] != $height ||
+        prev_props[:reset_version] != $reset_version
+      @grid = self.class.init_grid(@width, @height)
+      neighbor_positions
+    elsif prev_props[:randomize_version] != $randomize_version
+      @grid = self.class.init_grid(@width, @height) { rand(2).zero? }
+    elsif prev_props[:step_version] != $step_version
+      handle_step
+    end
   end
 
   def mount
@@ -137,23 +150,6 @@
     end
 
     changed ? next_grid : grid
-  end
-
-:ruby
-  if @width != $width || @height != $height || @reset_version != $reset_version
-    @width = $width
-    @height = $height
-    @reset_version = $reset_version
-    @randomize_version = $randomize_version
-    @step_version = $step_version
-    @grid = self.class.init_grid(@width, @height)
-    neighbor_positions
-  elsif @randomize_version != $randomize_version
-    @randomize_version = $randomize_version
-    @grid = self.class.init_grid(@width, @height) { rand(2).zero? }
-  elsif @step_version != $step_version
-    @step_version = $step_version
-    handle_step
   end
 
 %GameGrid(ondraw=handle_draw){grid: @grid.each_slice(@width).to_a}
