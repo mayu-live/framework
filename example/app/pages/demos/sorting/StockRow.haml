@@ -1,0 +1,118 @@
+:ruby
+  # Only the rows that changed render again on each tick.
+  def should_update?(next_props)
+    $* != next_props
+  end
+
+  def delimit(value) =
+    value.to_s.gsub(/(\d)(?=(\d{3})+(?!\d))/, "\\1,")
+
+:ruby
+  stock = $stock
+  change = stock.change.round(2)
+
+  trend =
+    if change.positive?
+      :up
+    elsif change.negative?
+      :down
+    end
+
+%tr{aria: { rowindex: $rank + 1 }}
+  %td.number.rank= $rank
+  %th(scope="row")
+    %span.symbol= stock.symbol
+    %span.name= stock.name
+  %td= stock.sector
+  %td.number
+    -# A new key for each trade makes a new element, which replays the flash.
+    %span.price[stock.trades]{class: { rose: stock.last_move.positive?, fell: stock.last_move.negative? }}= format("%.2f", stock.price)
+  %td.number{class: trend}= format(change.zero? ? "%.2f%%" : "%+.2f%%", change.zero? ? 0 : change)
+  %td.number= delimit(stock.volume)
+
+:css
+  /* The rows need a background of their own, since they slide over each
+     other when the order changes. */
+  tr {
+    display: grid;
+    grid-template-columns: var(--columns);
+    height: var(--row-height);
+    align-items: center;
+    border-block-start: var(--thin-border);
+    background: var(--surface-raised);
+    view-transition-name: match-element;
+  }
+
+  tr:hover {
+    background: var(--surface);
+  }
+
+  td,
+  th {
+    padding-inline: 0.75rem;
+    overflow: hidden;
+    text-align: start;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  th {
+    font-weight: inherit;
+  }
+
+  .number {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .rank {
+    color: var(--text-muted);
+  }
+
+  .symbol {
+    display: inline-block;
+    min-width: 3.25rem;
+    font-family: var(--font-mono);
+    font-weight: 700;
+  }
+
+  .name {
+    color: var(--text-muted);
+  }
+
+  .up {
+    color: light-dark(oklch(48% 0.14 150), var(--green));
+  }
+
+  .down {
+    color: light-dark(oklch(52% 0.2 20), oklch(70% 0.17 20));
+  }
+
+  .price {
+    display: inline-block;
+    margin-inline: -0.375rem;
+    padding-inline: 0.375rem;
+    border-radius: 4px;
+  }
+
+  .rose {
+    --flash: var(--green);
+    animation: flash 900ms ease-out;
+  }
+
+  .fell {
+    --flash: var(--red);
+    animation: flash 900ms ease-out;
+  }
+
+  @keyframes flash {
+    from {
+      background: color-mix(in oklab, var(--flash) 45%, transparent);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .price {
+      animation: none;
+    }
+  }

@@ -1,0 +1,436 @@
+:ruby
+  Button = import("/components/Form/Button")
+  Checkbox = import("/components/Form/Checkbox")
+  Input = import("/components/Form/Input")
+  Select = import("/components/Form/Select")
+  Icon = import("/components/UI/Icon/Icon")
+  StockRow = import("./StockRow")
+
+  Stock = Data.define(:symbol, :name, :sector, :open, :price, :last_move, :volume, :trades) do
+    # Percent since the market opened.
+    def change = (price - open) / open * 100
+
+    def trade(percent, shares)
+      new_price = [(price * (1 + percent / 100.0)).round(2), 0.01].max
+
+      with(
+        price: new_price,
+        last_move: new_price <=> price,
+        volume: volume + shares,
+        trades: trades + 1
+      )
+    end
+  end
+
+  Column = Data.define(:label, :numeric, :value)
+
+  COLUMNS = {
+    "name" => Column["Company", false, ->(stock) { stock.name }],
+    "sector" => Column["Sector", false, ->(stock) { stock.sector }],
+    "price" => Column["Price", true, ->(stock) { stock.price }],
+    "change" => Column["Change", true, ->(stock) { stock.change }],
+    "volume" => Column["Volume", true, ->(stock) { stock.volume }]
+  }.freeze
+
+  SIZES = [25, 100, 500].freeze
+
+  # In pixels. The rows outside the window are only empty space, so every row
+  # has to have the same height.
+  ROW_HEIGHT = 40
+
+  # Only this many rows are in the page at a time, however long the list is.
+  WINDOW_SIZE = 60
+
+  # The rows that fit in the table at its tallest, on a very tall screen. The
+  # rest of the window is spare rows above and below, for while the next ones
+  # are on their way.
+  MAX_VISIBLE_ROWS = 50
+
+  # How long after a scroll the rows move without a transition.
+  SCROLL_SECONDS = 1
+
+  NAME_PREFIXES = [
+    *%w[Acorn Borealis Cobalt Driftwood Ember Fjord Granite Harbor Indigo Juniper],
+    *%w[Kestrel Lantern Meridian Nimbus Osprey Pinecone Quartz Redwood Sparrow Tundra]
+  ].freeze
+
+  NAME_SUFFIXES = {
+    "Energy" => %w[Power Solar Wind Grid Fuels],
+    "Finance" => %w[Bank Capital Insurance Trust Payments],
+    "Food" => %w[Bakery Coffee Dairy Farms Organics],
+    "Health" => %w[Biotech Clinics Diagnostics Labs Medical],
+    "Technology" => %w[Analytics Networks Robotics Software Systems]
+  }.freeze
+
+  SECTORS = NAME_SUFFIXES.keys.freeze
+
+  # Every prefix with every suffix makes 500 companies. They are shuffled the
+  # same way each time, so that a short list has a mix of sectors.
+  COMPANIES =
+    NAME_PREFIXES
+      .product(NAME_SUFFIXES.flat_map { |sector, suffixes| suffixes.map { [it, sector] } })
+      .map { |prefix, (suffix, sector)| ["#{prefix[0]}#{suffix[0, 3]}".upcase, "#{prefix} #{suffix}", sector] }
+      .shuffle(random: Random.new(1))
+      .freeze
+
+  def self.open_market
+    COMPANIES.map do |symbol, name, sector|
+      open = rand(5.0..400.0).round(2)
+
+      Stock.new(
+        symbol:,
+        name:,
+        sector:,
+        open:,
+        price: (open * rand(0.96..1.04)).round(2),
+        last_move: 0,
+        volume: rand(10_000..2_000_000),
+        trades: 0
+      )
+    end
+  end
+
+  def initialize
+    @stocks = self.class.open_market
+    @size = SIZES.first
+    @sort = "change"
+    @descending = true
+    @search = ""
+    @sector = ""
+    @open = true
+    @animate = true
+    @announcement = ""
+    @first_row = 0
+    @scrolled_at = nil
+  end
+
+  def mount
+    loop do
+      sleep 1
+      tick
+    end
+  end
+
+  # About a third of the stocks trade on every tick. The more stocks there are,
+  # the closer they are to each other, so the prices move in smaller steps.
+  # Otherwise rows would jump across the whole table instead of sliding past
+  # their neighbors.
+  def tick
+    return unless @open
+
+    max_step = [50.0 / @size, 0.8].min
+
+    stocks =
+      @stocks.map do |stock|
+        rand(3).zero? ? stock.trade(rand(-max_step..max_step), rand(100..20_000)) : stock
+      end
+
+    reorder(stocks:)
+  end
+
+  def handle_sort(e)
+    e => { currentTarget: { value: } }
+    column = COLUMNS[value] or return
+
+    # Numbers are most interesting from the top, and names from A.
+    descending = (value == @sort) ? !@descending : column.numeric
+
+    reorder(sort: value, descending:)
+    @announcement = "Sorted by #{column.label}, #{descending ? "descending" : "ascending"}, #{visible_stocks.size} stocks"
+  end
+
+  def handle_search(e)
+    e => { target: { value: } }
+    @search = value
+  end
+
+  def handle_set_sector(e)
+    e => { target: { value: } }
+    @sector = value
+  end
+
+  def handle_set_size(e)
+    e => { target: { value: } }
+    size = value.to_i
+    @size = size if SIZES.include?(size)
+  end
+
+  def handle_set_animate(e)
+    e => { target: { checked: } }
+    @animate = checked
+  end
+
+  # Moves the window to the rows that are scrolled to, with the spare rows
+  # split between both sides.
+  def handle_scroll(e)
+    e => { currentTarget: { scrollTop: scroll_top, clientHeight: client_height } }
+
+    spare_rows = WINDOW_SIZE - client_height.fdiv(ROW_HEIGHT).ceil
+    @first_row = (scroll_top / ROW_HEIGHT).floor - [spare_rows / 2, 0].max
+    @scrolled_at = Time.now
+  end
+
+  def handle_toggle_market =
+    @open = !@open
+
+  # Slides the rows to their new places. The browser finishes a transition
+  # before it applies the next update, so there is none unless rows move, and
+  # none that would hold back the rows someone is scrolling to.
+  def reorder(stocks: @stocks, sort: @sort, descending: @descending)
+    before = window(visible_stocks)
+    after = window(visible_stocks(stocks:, sort:, descending:))
+    moved = before.map(&:symbol) != after.map(&:symbol)
+
+    update = -> do
+      @stocks = stocks
+      @sort = sort
+      @descending = descending
+    end
+
+    if @animate && moved && !scrolling?
+      view_transition(types: [:reorder], scope: "stock-rows", &update)
+    else
+      update.call
+    end
+  end
+
+  def scrolling?
+    @scrolled_at && Time.now - @scrolled_at < SCROLL_SECONDS
+  end
+
+  # A filter can make the list shorter than where it was scrolled to.
+  def window_start(stocks) =
+    @first_row.clamp(0, [stocks.size - WINDOW_SIZE, 0].max)
+
+  def window(stocks) =
+    stocks[window_start(stocks), WINDOW_SIZE]
+
+  def visible_stocks(stocks: @stocks, sort: @sort, descending: @descending)
+    query = @search.strip.downcase
+    value = COLUMNS.fetch(sort).value
+
+    stocks
+      .first(@size)
+      .select { @sector.empty? || it.sector == @sector }
+      .select { it.name.downcase.include?(query) || it.symbol.downcase.include?(query) }
+      .sort do |a, b|
+        order = value.call(a) <=> value.call(b)
+        order = -order if descending
+        # Equal stocks keep a fixed order, so they don't swap places.
+        order.zero? ? a.symbol <=> b.symbol : order
+      end
+  end
+
+  def aria_sort(key)
+    return unless key == @sort
+
+    @descending ? "descending" : "ascending"
+  end
+
+- stocks = visible_stocks
+- first = window_start(stocks)
+- rows = window(stocks)
+
+.controls
+  .search
+    %Input(type="search" label="Search" autocomplete="off" oninput=handle_search)
+  %Select(label="Sector" onchange=handle_set_sector){value: @sector}
+    %option(value="") All sectors
+    = SECTORS.map do |sector|
+      %option[sector](value=sector)= sector
+  %Select(label="Stocks" onchange=handle_set_size){value: @size}
+    = SIZES.map do |size|
+      %option[size](value=size)= size
+  %Checkbox(onchange=handle_set_animate){label: "Animate", checked: @animate}
+  %Button(type="button" onclick=handle_toggle_market){color: @open ? "var(--red)" : "var(--green-dark)"}
+    = @open ? "Pause market" : "Resume market"
+
+%p.count #{stocks.size} of #{@size} stocks
+%p.visually-hidden(role="status")= @announcement
+
+.scroller(role="region" aria-labelledby="stock-table-caption" tabindex="0" onscroll=handle_scroll){
+  style: { __row_height: "#{ROW_HEIGHT}px", __max_rows: MAX_VISIBLE_ROWS }
+}
+  %table{aria: { rowcount: stocks.size + 1 }, style: { __rows: stocks.size }}
+    %caption.visually-hidden#stock-table-caption Stocks
+    %thead
+      %tr{aria: { rowindex: 1 }}
+        %th.number(scope="col") #
+        = COLUMNS.map do |key, column|
+          %th[key](scope="col"){aria: { sort: aria_sort(key) }, class: { number: column.numeric }}
+            %button.sort(type="button" onclick=handle_sort value=key aria-description="Sortable")
+              = column.label
+              %Icon.arrow{name: (key == @sort && !@descending) ? "arrow-up" : "arrow-down"}
+    %tbody#stock-rows{style: { __rows_before: first }}
+      = rows.map.with_index(first + 1) do |stock, rank|
+        %StockRow[stock.symbol]{stock:, rank:}
+
+  = if stocks.empty?
+    %p.empty No stocks match your search.
+
+:css
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 1rem;
+  }
+
+  .search {
+    flex: 1 1 12rem;
+  }
+
+  .count {
+    margin: 0 0 0.5rem;
+    color: var(--text-muted);
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* As tall as fits below the controls, and one row taller than MAX_VISIBLE_ROWS
+     at most, for the header. */
+  .scroller {
+    --columns: 3.5rem minmax(15rem, 2fr) minmax(7rem, 1fr) 6.5rem 7rem 7.5rem;
+
+    position: relative;
+    max-height: clamp(
+      20rem,
+      calc(100svh - 25.5rem),
+      calc(var(--row-height) * (var(--max-rows) + 1))
+    );
+    overflow: auto;
+    overflow-y: scroll;
+    overflow-anchor: none;
+    scrollbar-width: thin;
+    background: var(--surface-raised);
+    border: var(--thin-border);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow);
+  }
+
+  .scroller:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  :global(#stock-rows):active-view-transition-type(reorder)::view-transition-group(*) {
+    animation-duration: 300ms;
+    animation-timing-function: ease-in-out;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :global(#stock-rows)::view-transition-group(*),
+    :global(#stock-rows)::view-transition-old(*),
+    :global(#stock-rows)::view-transition-new(*) {
+      animation: none;
+    }
+  }
+
+  /* Blocks and grids instead of a table layout: the columns keep their widths
+     when other rows scroll in, and the rows can be a transition of their own,
+     which the header stays out of. */
+  table {
+    display: block;
+    min-inline-size: 44rem;
+    font-size: 0.9375rem;
+    /* As tall as if every row and the header were there. The lines look like
+       empty rows if someone scrolls faster than the rows arrive. */
+    height: calc((var(--rows) + 1) * var(--row-height));
+    background: repeating-linear-gradient(
+      var(--border) 0 1px,
+      transparent 1px var(--row-height)
+    );
+  }
+
+  thead {
+    display: block;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--surface-sunken);
+  }
+
+  thead tr {
+    display: grid;
+    grid-template-columns: var(--columns);
+    height: var(--row-height);
+    align-items: center;
+  }
+
+  /* Only as tall as the rows in the window. This is the element that view
+     transitions animate, and the browser struggles with a very tall one. */
+  tbody {
+    display: block;
+    margin-block-start: calc(var(--rows-before) * var(--row-height));
+    view-transition-name: none;
+  }
+
+  thead th {
+    padding-inline: 0.75rem;
+    font-family: var(--font-heading);
+    font-weight: 500;
+    text-align: start;
+    white-space: nowrap;
+  }
+
+  thead th:has(> button) {
+    padding: 0;
+  }
+
+  thead .number {
+    text-align: end;
+  }
+
+  .sort {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    width: 100%;
+    height: var(--row-height);
+    padding: 0 0.75rem;
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+
+  /* The arrow goes before the label here, so labels line up with numbers. */
+  .number .sort {
+    flex-direction: row-reverse;
+  }
+
+  .sort:hover {
+    color: var(--accent);
+  }
+
+  .sort:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+
+  .arrow {
+    font-size: 0.75em;
+    visibility: hidden;
+  }
+
+  [aria-sort] .arrow {
+    visibility: visible;
+  }
+
+  .empty {
+    margin: 0;
+    padding: 2rem;
+    color: var(--text-muted);
+    text-align: center;
+  }
