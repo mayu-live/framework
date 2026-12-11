@@ -41,6 +41,9 @@ export default async function withViewTransition(
         }
       : update,
   );
+  // Rejects when the browser skips the animation, like in a hidden tab. The
+  // update still runs, so there is nothing to report.
+  transition?.ready?.catch(() => {});
   await transition?.updateCallbackDone;
   await transition?.finished;
 }

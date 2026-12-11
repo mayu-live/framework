@@ -372,6 +372,28 @@ describe("runtime view transitions", () => {
     expect(completed).toBe(true);
   });
 
+  it("handles a transition that the browser skips", async () => {
+    // Like in a hidden tab: the update runs, but nothing is animated.
+    const ready = Promise.reject(new Error("Document hidden"));
+    const handled = vi.spyOn(ready, "catch");
+    const startViewTransition = vi.fn((update: () => void) => {
+      update();
+      return {
+        ready,
+        updateCallbackDone: Promise.resolve(),
+        finished: Promise.resolve(),
+      };
+    });
+    (
+      document as unknown as { startViewTransition?: unknown }
+    ).startViewTransition = startViewTransition;
+
+    const runtime = new Runtime(vi.fn());
+    await runtime.applyBatch([["ViewTransition", []]]);
+
+    expect(handled).toHaveBeenCalledOnce();
+  });
+
   it("notifies navigation completion after a view transition finishes", async () => {
     let finish!: () => void;
     const finished = new Promise<void>((resolve) => {
