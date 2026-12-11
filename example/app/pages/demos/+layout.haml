@@ -22,7 +22,6 @@
     "/demos/sorting" => "Sorting",
     "/demos/custom-elements" => "Custom elements",
     "/demos/fonts" => "Fonts",
-    "/demos/view-transitions" => "View transitions",
     "/demos/json" => "Importing JSON",
     "/demos/i18n" => "Internationalization",
     "/demos/context" => "Context",
@@ -85,11 +84,10 @@
         %MenuItem{href: "/demos/svg", active: $path == "/demos/svg"} SVGs
         %MenuItem{href: "/demos/fonts", active: $path == "/demos/fonts"} Fonts
         %MenuItem{href: "/demos/custom-elements", active: $path == "/demos/custom-elements"} Custom elements
-        %MenuItem{href: "/demos/view-transitions", active: $path == "/demos/view-transitions"} View transitions
     %Details(open summary="Framework features")
       %Menu
         %MenuItem{href: "/demos/context", active: $path == "/demos/context"} Context
-        %MenuItem{href: "/demos/segments", active: $path == "/demos/segments"} Route segments
+        %MenuItem{href: "/demos/segments", active: $path.start_with?("/demos/segments")} Route segments
         %MenuItem{href: "/demos/json", active: $path == "/demos/json"} Importing JSON
         %MenuItem{href: "/demos/i18n", active: $path == "/demos/i18n"} Internationalization
         %MenuItem{href: "/demos/silent-haml", active: $path == "/demos/silent-haml"} Silent Haml
