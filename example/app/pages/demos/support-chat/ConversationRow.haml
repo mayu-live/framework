@@ -1,0 +1,138 @@
+:ruby
+  # How long it takes for the ring around the avatar to run out, in seconds.
+  MAX_WAIT = 120
+
+  def initials = $thread.name.split(/[ -]/).map { it[0] }.join
+
+  def preview
+    return "typing…" if $thread.typing
+
+    message = $thread.messages.last
+    (message.from == :agent) ? "You: #{message.text}" : message.text
+  end
+
+.row(role="listitem")
+  %button(type="button" onclick=$onopen value=$thread.id){aria: { current: $open ? "true" : nil }}
+    %span.avatar(aria-hidden="true")
+      = initials
+      -# The browser empties the ring while the customer waits. The row keeps it
+      -# when it moves, and the next wait has a new key, which starts a new one.
+      = if $thread.waiting?
+        %svg[$thread.replies](viewBox="0 0 36 36"){style: { __max_wait: "#{MAX_WAIT}s", __waited: "#{$thread.waited}s" }}
+          %circle(cx="18" cy="18" r="16.5" pathLength="100")
+    %span.name= $thread.name
+    %span.preview{class: { typing: $thread.typing }}= preview
+    = if $thread.unread.positive?
+      %span.unread{aria: { label: "#{$thread.unread} unread" }}= $thread.unread
+
+:css
+  /* The rows slide over each other, so they need a background. */
+  .row {
+    background: var(--surface-raised);
+    border-block-end: var(--thin-border);
+    view-transition-name: match-element;
+  }
+
+  button {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 0.75rem;
+    width: 100%;
+    padding: 0.75rem;
+    font: inherit;
+    line-height: 1.35;
+    color: inherit;
+    text-align: start;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+
+  button:hover,
+  button[aria-current] {
+    background: var(--accent-soft);
+  }
+
+  button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+
+  .avatar {
+    position: relative;
+    display: grid;
+    place-items: center;
+    grid-row: span 2;
+    width: 2.5rem;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    color: var(--accent);
+    background: var(--accent-soft);
+    font-family: var(--font-heading);
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+
+  svg {
+    position: absolute;
+    inset: 0;
+    transform: rotate(-90deg);
+  }
+
+  circle {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 3;
+    stroke-dasharray: 100;
+    animation: count-down var(--max-wait) linear calc(-1 * var(--waited)) both;
+  }
+
+  /* When the time is up, the empty ring becomes a full red one. */
+  @keyframes count-down {
+    from {
+      stroke: var(--accent);
+      stroke-dashoffset: 0;
+    }
+
+    99.99% {
+      stroke: var(--accent);
+      stroke-dashoffset: 100;
+    }
+
+    to {
+      stroke: var(--red);
+      stroke-dashoffset: 0;
+    }
+  }
+
+  .name {
+    font-weight: 700;
+  }
+
+  .preview {
+    grid-column: 2;
+    overflow: hidden;
+    color: var(--text-muted);
+    font-size: 0.875rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .typing {
+    color: var(--accent);
+  }
+
+  .unread {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+    min-width: 1.5rem;
+    padding-inline: 0.375rem;
+    border-radius: 999px;
+    color: var(--button-text);
+    background: var(--button-background);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    line-height: 1.5rem;
+    text-align: center;
+  }

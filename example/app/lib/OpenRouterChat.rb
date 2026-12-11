@@ -129,6 +129,7 @@ class OpenRouterChat
     temperature: 0.8,
     max_tokens: 2048,
     top_p: 0.1,
+    reasoning: nil,
     system_message: nil,
     site_url: DEFAULT_SITE_URL,
     site_title: DEFAULT_SITE_TITLE
@@ -139,6 +140,7 @@ class OpenRouterChat
     @temperature = temperature
     @max_tokens = max_tokens
     @top_p = top_p
+    @reasoning = reasoning
     @site_url = site_url
     @site_title = site_title
 
@@ -150,11 +152,11 @@ class OpenRouterChat
   end
 
   def marshal_dump
-    [@url, @model, @messages, @temperature, @max_tokens, @top_p, @site_url, @site_title]
+    [@url, @model, @messages, @temperature, @max_tokens, @top_p, @site_url, @site_title, @reasoning]
   end
 
   def marshal_load(state)
-    @url, @model, @messages, @temperature, @max_tokens, @top_p, @site_url, @site_title = state
+    @url, @model, @messages, @temperature, @max_tokens, @top_p, @site_url, @site_title, @reasoning = state
     @endpoint = Async::HTTP::Endpoint.parse(@url)
   end
 
@@ -174,15 +176,22 @@ class OpenRouterChat
                 temperature: @temperature,
                 max_tokens: @max_tokens,
                 top_p: @top_p,
+                reasoning: @reasoning,
                 stream: true
-              }
+              }.compact
             )
           )
 
         StreamingResponseParser.wrap(res).each(&)
       end
 
-    @messages.push(Message["assistant", response])
+    # A busy or failing model can answer with nothing. Forget the message
+    # then, so that it can be sent again.
+    if response.empty?
+      @messages.pop
+    else
+      @messages.push(Message["assistant", response])
+    end
 
     response
   rescue *NETWORK_ERRORS => error

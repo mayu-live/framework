@@ -1,0 +1,484 @@
+:ruby
+  Button = import("/components/Form/Button")
+  Card = import("/components/UI/Card")
+  Conversation = import("./Conversation")
+  ConversationRow = import("./ConversationRow")
+  OpenRouterChat = import("/lib/OpenRouterChat")
+
+  SYSTEM_MESSAGE = import("./SYSTEM_MESSAGE.txt").strip
+  SUGGESTIONS_MESSAGE = import("./SUGGESTIONS_MESSAGE.txt").strip
+
+  # In seconds: from one message until the next customer starts typing, and
+  # from a reply until the customer has read it.
+  PAUSE = 8.0..16.0
+  READING_TIME = 1.0..3.0
+
+  CHARACTERS_PER_SECOND = 10
+  TYPING_TIME = 1.5..8.0
+
+  # How long each customer has waited when the page opens, in seconds.
+  WAITED = [5, 20, 35, 50, 70, 90].freeze
+
+  # How long a language model gets to answer, in seconds. The router picks
+  # among free models, so the next attempt may reach one that isn't busy.
+  ANSWER_TIMEOUT = 15
+  ANSWER_ATTEMPTS = 2
+
+  MAX_REPLY_LENGTH = 300
+  MAX_ANSWER_LENGTH = 160
+  MAX_ANSWER_LINES = 3
+
+  MAX_SUGGESTION_LENGTH = 100
+  # How much of the conversation the model sees when it suggests replies.
+  SUGGESTION_CONTEXT = 10
+
+  # What each customer writes until someone replies. Then a language model
+  # continues in the same style.
+  CUSTOMERS = {
+    "Luke Skywalker" => [
+      "I lost my lightsaber. Is that covered?",
+      "It fell down a very deep shaft.",
+      "My hand was still holding it.",
+      "Do you sell green ones?"
+    ],
+    "Leia Organa" => [
+      "I sent a message with a droid. Did you get it?",
+      "It is rather urgent.",
+      "The droid may have wandered off into a desert.",
+      "Fine, I will rescue myself."
+    ],
+    "Han Solo" => [
+      "My hyperdrive is broken again.",
+      "I tried hitting it.",
+      "Hitting it worked!",
+      "Never mind, it stopped. Is there a warranty?"
+    ],
+    "Darth Vader" => [
+      "My helmet fogs up when I breathe.",
+      "I breathe a great deal.",
+      "The last technician never got back to me either.",
+      "I am in no hurry. You should be."
+    ],
+    "C-3PO" => [
+      "Pardon me, I have been delivered in pieces.",
+      "My left arm appears to be red.",
+      "I can complain in over six million languages.",
+      "Shall I begin alphabetically?"
+    ],
+    "Yoda" => [
+      "Too tall, the chair I ordered is.",
+      "Reach the floor, my feet do not.",
+      "Assembled it backwards, perhaps I have.",
+      "Nine hundred years old I am. A senior discount, is there?"
+    ]
+  }.freeze
+
+  # Suggested until the customer has answered a reply, and when the model
+  # doesn't come up with anything. The first ones that the customer hasn't got
+  # yet are shown, so they are in the order a support desk would ask.
+  SUGGESTIONS = {
+    "Luke Skywalker" => [
+      "Where did you last see it?",
+      "How did you lose it?",
+      "Was it switched off at the time?",
+      "Do you still have the receipt?",
+      "When did you buy it?",
+      "I'm afraid the warranty doesn't cover gravity."
+    ],
+    "Leia Organa" => [
+      "Which droid did you send it with?",
+      "Did you get a tracking number?",
+      "Have you tried sending it without the droid?",
+      "When did you send it?",
+      "Do you still have the receipt for the droid?",
+      "Delivery by droid takes three to five business days."
+    ],
+    "Han Solo" => [
+      "Have you tried turning it off and on again?",
+      "Did you read the instructions?",
+      "Has anyone modified the ship?",
+      "Where did you buy it?",
+      "Do you still have the receipt?",
+      "I'm afraid the warranty doesn't cover smuggling."
+    ],
+    "Darth Vader" => [
+      "Have you checked that the ventilator is on?",
+      "When did you last change the filter?",
+      "Have you tried breathing less?",
+      "Do you use it near lava?",
+      "Do you still have the receipt?",
+      "We can replace it, but you would have to take it off."
+    ],
+    "C-3PO" => [
+      "Are any of the pieces missing?",
+      "Did you come with instructions?",
+      "Was the box damaged when you arrived?",
+      "Have you tried assembling yourself?",
+      "Do you still have the receipt?",
+      "You can return yourself within 30 days."
+    ],
+    "Yoda" => [
+      "Have you tried lowering the seat?",
+      "Did you read the instructions?",
+      "Did you measure yourself before you ordered?",
+      "When did you buy it?",
+      "Do you still have the receipt?",
+      "We can replace it with a stool."
+    ]
+  }.freeze
+
+  # How the model is told to write. It doesn't see the scripts, since it would
+  # recite the lines that the customer hasn't written yet.
+  VOICES = {
+    "Luke Skywalker" => "Earnest, hopeful and a little whiny. He mentions terrible accidents in passing, as if they were small print.",
+    "Leia Organa" => "Brisk, regal and sarcastic. She gives orders, and expects to end up doing everything herself.",
+    "Han Solo" => "Cocky and evasive. He blames everything but himself, and his repairs consist of hitting things.",
+    "Darth Vader" => "Calm, grave and menacing. He makes small household complaints sound like threats, and mentions the fate of earlier staff in passing.",
+    "C-3PO" => "Extremely polite, formal and anxious. He gives needlessly precise details and expects the worst.",
+    "Yoda" => "Wise and tiny. He puts the object or the verb phrase first and the subject and auxiliary last, like: Too tall, the chair is. Every sentence has this inverted word order."
+  }.freeze
+
+  Message = Data.define(:from, :text)
+
+  # `upcoming` is what the customer writes next, unless someone replies first.
+  # A customer is `answering` from when someone replies until there is an
+  # answer.
+  Thread = Data.define(:id, :name, :waited_before, :messages, :upcoming, :unread, :typing, :answering, :suggestions) do
+    def receive(upcoming = self.upcoming)
+      text, *rest = upcoming
+
+      with(
+        messages: [*messages, Message[:customer, text]],
+        upcoming: rest,
+        unread: unread + 1,
+        typing: false,
+        answering: false
+      )
+    end
+
+    def reply(text)
+      with(
+        messages: [*messages, Message[:agent, text]],
+        upcoming: [],
+        typing: false,
+        answering: true,
+        suggestions: []
+      )
+    end
+
+    def replies = messages.count { it.from == :agent }
+
+    def waiting? = messages.last.from == :customer
+
+    # Only the first wait began before the page opened.
+    def waited = replies.zero? ? waited_before : 0
+
+    # What the customer wrote since the last reply.
+    def unanswered = messages.reverse.take_while { it.from == :customer }.reverse.map(&:text)
+  end
+
+  def self.system_message(name) =
+    format(SYSTEM_MESSAGE, name:, voice: VOICES.fetch(name))
+
+  # One message per line. Models sometimes add numbers, bullets or quotation
+  # marks anyway.
+  def self.parse_answer(text)
+    text
+      .lines
+      .map { it.delete("*").strip.sub(/\A(?:[-•]|\d+[.)])\s+/, "").gsub(/\A["“]|["”]\z/, "").strip }
+      .grep(/[[:alnum:]]/)
+      .first(MAX_ANSWER_LINES)
+      .map { it[0, MAX_ANSWER_LENGTH] }
+  end
+
+  def self.pick_suggestions(name, messages) =
+    (SUGGESTIONS.fetch(name) - messages.map(&:text)).first(3)
+
+  def initialize
+    @threads =
+      CUSTOMERS.map.with_index do |(name, (first, *upcoming)), index|
+        messages = [Message[:customer, first]]
+
+        Thread.new(
+          id: "thread-#{index}",
+          name:,
+          waited_before: WAITED.fetch(index),
+          messages:,
+          upcoming:,
+          unread: 1,
+          typing: false,
+          answering: false,
+          suggestions: self.class.pick_suggestions(name, messages)
+        )
+      end
+    @form_refs = @threads.to_h { [it.id, Ref.new] }
+    @input_refs = @threads.to_h { [it.id, Ref.new] }
+    # Each customer has a conversation of their own with the model.
+    @chats =
+      @threads.to_h do
+        [it.id, build_chat(self.class.system_message(it.name))]
+      end
+    @offline = false
+    @paused = false
+    open_thread(@threads.first.id)
+  end
+
+  def mount
+    # A session that moved to another server left its requests behind.
+    @threads =
+      @threads.map do
+        suggestions = it.suggestions.empty? ? self.class.pick_suggestions(it.name, it.messages) : it.suggestions
+        it.with(typing: false, answering: false, suggestions:)
+      end
+
+    loop do
+      sleep rand(PAUSE)
+      id = next_writer or next
+
+      start_typing(id)
+      sleep typing_time(find(id).upcoming.first)
+      send_next_message(id)
+    end
+  end
+
+  # Some of the free models would spend all their tokens on reasoning and
+  # answer with nothing.
+  def build_chat(system_message) =
+    OpenRouterChat.new(
+      system_message:,
+      temperature: 1.0,
+      top_p: 0.9,
+      reasoning: { effort: "none" }
+    )
+
+  # The customer in the open conversation writes when another one is on top,
+  # and otherwise anyone who has more to say.
+  def next_writer
+    return if @paused
+
+    others = @threads.drop(1).reject { it.answering || it.upcoming.empty? }
+    (others.find { it.id == @open_id } || others.sample)&.id
+  end
+
+  def start_typing(id)
+    replace(find(id).with(typing: true))
+  end
+
+  # Someone may have replied or paused the messages since the customer started
+  # typing.
+  def send_next_message(id)
+    thread = find(id)
+    return if thread.answering || thread.upcoming.empty?
+
+    @paused ? replace(thread.with(typing: false)) : move_to_top(thread.receive)
+  end
+
+  def typing_time(message) =
+    message.size.fdiv(CHARACTERS_PER_SECOND).clamp(TYPING_TIME)
+
+  def reading_time =
+    rand(READING_TIME)
+
+  def move_to_top(thread)
+    thread = thread.with(unread: 0) if thread.id == @open_id
+
+    view_transition(types: [:reorder], scope: "inbox") do
+      @threads = [thread, *@threads.reject { it.id == thread.id }]
+    end
+  end
+
+  def open_thread(id)
+    @open_id = id
+    replace(find(id).with(unread: 0))
+  end
+
+  def handle_open(e)
+    id = e.dig(:currentTarget, :value)
+    return unless find(id)
+
+    open_thread(id)
+    @input_refs[id]&.current&.focus
+  end
+
+  def handle_reply(e)
+    e => { currentTarget: { dataset: { thread: id }, formData: { reply: text } } }
+    @form_refs[id]&.current&.reset if send_reply(id, text)
+  end
+
+  # What someone has started to write stays in the input. The button goes
+  # away, so the focus moves there.
+  def handle_suggestion(e)
+    e => { currentTarget: { value: text, dataset: { thread: id } } }
+    @input_refs[id]&.current&.focus if send_reply(id, text)
+  end
+
+  def send_reply(id, text)
+    text = text.strip[0, MAX_REPLY_LENGTH]
+    thread = find(id)
+    return false if text.empty? || thread.nil? || thread.answering
+
+    replace(thread.reply(text))
+
+    # Handlers run one at a time, so this one doesn't wait for the model.
+    Async { answer(thread, text) }
+    true
+  end
+
+  # The model writes while the customer reads and types.
+  def answer(thread, reply)
+    upcoming = thread.upcoming
+    request =
+      Async do
+        ask_model(
+          @chats.fetch(thread.id),
+          "You wrote:\n#{thread.unanswered.join("\n")}\n\nThe support agent replied:\n#{reply}"
+        )
+      end
+    sleep reading_time
+
+    start_typing(thread.id)
+    started_typing_at = Time.now
+    lines = request.wait
+    @offline = lines.nil?
+
+    unless lines
+      # The customer goes on with what they were going to say.
+      thread = find(thread.id)
+      suggestions = self.class.pick_suggestions(thread.name, thread.messages)
+      replace(thread.with(upcoming:, typing: false, answering: false, suggestions:))
+      return
+    end
+
+    suggestions = Async { suggest_replies(find(thread.id).receive(lines)) }
+    sleep [typing_time(lines.first) - (Time.now - started_typing_at), 0].max
+    answered = find(thread.id).receive(lines)
+    move_to_top(answered)
+    show_suggestions(answered, suggestions.wait)
+  end
+
+  def suggest_replies(thread)
+    conversation =
+      thread.messages.last(SUGGESTION_CONTEXT).map do |message|
+        "#{(message.from == :agent) ? "Support agent" : thread.name}: #{message.text}"
+      end
+
+    lines = ask_model(build_chat(SUGGESTIONS_MESSAGE), conversation.join("\n")) || []
+    lines = lines.uniq.reject { it.size > MAX_SUGGESTION_LENGTH }
+    lines.empty? ? self.class.pick_suggestions(thread.name, thread.messages) : lines
+  end
+
+  # Someone may have written a reply before there were any suggestions.
+  def show_suggestions(answered, suggestions)
+    thread = find(answered.id)
+    replace(thread.with(suggestions:)) if thread.replies == answered.replies
+  end
+
+  def ask_model(chat, message)
+    ANSWER_ATTEMPTS.times do
+      return request_answer(chat, message)
+    rescue => error
+      Console.logger.error(self, error)
+    end
+
+    nil
+  end
+
+  def request_answer(chat, message)
+    text = Async::Task.current.with_timeout(ANSWER_TIMEOUT) { chat.complete(message) }
+    lines = self.class.parse_answer(text)
+    raise "The model answered with nothing" if lines.empty?
+
+    lines
+  end
+
+  def find(id) = @threads.find { it.id == id }
+
+  def replace(thread)
+    @threads = @threads.map { (it.id == thread.id) ? thread : it }
+  end
+
+  def handle_toggle_paused =
+    @paused = !@paused
+
+.controls
+  %Button(type="button" onclick=handle_toggle_paused){color: @paused ? "var(--green-dark)" : "var(--red)"}
+    = @paused ? "Resume messages" : "Pause messages"
+  = if @offline
+    %p.offline(role="status") The language model didn't answer, so the customers stick to their script.
+
+%Card
+  .inbox
+    .list#inbox(role="list" aria-label="Conversations")
+      = @threads.map do |thread|
+        %ConversationRow[thread.id]{thread:, open: thread.id == @open_id, onopen: handle_open}
+    .conversations
+      -# These stay where they are. Only the list is in order of time.
+      = @threads.sort_by(&:id).map do |thread|
+        %Conversation[thread.id]{
+          thread:,
+          open: thread.id == @open_id,
+          form_ref: @form_refs.fetch(thread.id),
+          input_ref: @input_refs.fetch(thread.id),
+          onreply: handle_reply,
+          onsuggest: handle_suggestion
+        }
+
+:css
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    margin-block: 1.5rem 1rem;
+  }
+
+  .offline {
+    margin: 0;
+    color: var(--text-muted);
+  }
+
+  Card {
+    overflow: hidden;
+  }
+
+  .inbox {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    height: 29rem;
+  }
+
+  .list {
+    align-content: start;
+    contain: layout;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    border-inline-end: var(--thin-border);
+  }
+
+  .conversations {
+    min-height: 0;
+  }
+
+  @media (width < 40rem) {
+    .inbox {
+      grid-template: auto 24rem / minmax(0, 1fr);
+      height: auto;
+    }
+
+    .list {
+      border-inline-end: 0;
+    }
+  }
+
+  :global(#inbox):active-view-transition-type(reorder)::view-transition-group(*) {
+    animation-duration: 500ms;
+    animation-timing-function: ease-in-out;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :global(#inbox)::view-transition-group(*),
+    :global(#inbox)::view-transition-old(*),
+    :global(#inbox)::view-transition-new(*) {
+      animation: none;
+    }
+  }

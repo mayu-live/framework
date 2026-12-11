@@ -1,0 +1,18 @@
+:ruby
+  Heading = import("/components/Layout/Heading")
+  Inbox = import("./Inbox")
+
+%head
+  %title Support chat
+
+%article
+  %Heading(level=2) Support chat
+  %p
+    You work at a support desk in a galaxy far away. The customers start with a
+    script. Once you reply to one, a language model from
+    = " "
+    %a(href="https://openrouter.ai/openrouter/free") OpenRouter
+    = " "
+    writes what they say next, and suggests what you could reply.
+
+  %Inbox
