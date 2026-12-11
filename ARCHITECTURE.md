@@ -395,7 +395,7 @@ In multi-process mode, worker reporters push metrics to a collector server, whic
 - Session/engine transfer relies on `Marshal`; avoid storing non-marshalable objects in component instance state.
 - Keep the command schema aligned across Ruby and TypeScript.
 - `VChildren` diffing uses a simple keyed/type reconciliation strategy; keyed reordering works, but it favors simplicity over advanced move-optimization (e.g. explicit move commands/LIS-style minimization).
-- `VBody` injects a `<mayu-ping>` custom element automatically for connection status UI.
+- `VBody` injects a `<mayu-ui>` element automatically; the client runtime draws its own UI (connection status, error overlay) in its shadow root, with custom elements from a scoped registry.
 
 ## Good Starting Files for New Contributors
 

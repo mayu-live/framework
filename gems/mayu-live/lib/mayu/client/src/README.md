@@ -116,13 +116,24 @@ asks for no more resyncs.
 The runtime draws its own UI in custom elements, so the page's styles can't
 reach it and it can't disturb the page.
 
-- `<mayu-ping>` is the status badge in the corner. The server renders one at
-  the end of every body. `ui/status.ts` sets its attributes, which works
-  before the element has loaded.
+The elements are defined in a scoped registry of their own,
+`ui/custom-elements/registry.ts`, not in the global `customElements`. Their
+names stay free for the app, and the app's elements can't replace them.
+A scoped registry only reaches shadow roots and the elements created with
+it. So the server renders one `<mayu-ui>` at the end of every body, which is
+never defined, and the runtime's elements live in its shadow root. Create
+them with `createElement(name)` from `registry.ts`, not with `new` or
+`document.createElement`. Browsers without scoped registries get the global
+registry instead, with the same code.
+
+- `<mayu-ping>` is the status badge in the corner. Its module adds it to the
+  root of `<mayu-ui>` when it loads. `ui/status.ts` sets its attributes; an
+  update made before then waits for the module.
 - `<mayu-navigation-progress>` and `<mayu-connection-dialog>` live in the
   shadow root of `<mayu-ping>`, which passes its attributes on to them.
 - `<mayu-exception>` is the error overlay. `ui/render-error.ts` gives it an
-  `ErrorReport` and adds it to the body.
+  `ErrorReport` and adds it to the root of `<mayu-ui>`.
+- A resync morphs the document but skips `<mayu-ui>`, so these elements stay.
 
 Each element is two files in `ui/custom-elements/`: `name.html` holds the
 markup and the styles, `name.ts` the behaviour. `shadow.ts` connects them:

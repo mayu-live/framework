@@ -1,4 +1,5 @@
 import html from "./mayu-navigation-progress.html";
+import { registry } from "./registry";
 import { part, shadowTemplate } from "./shadow";
 
 const stamp = shadowTemplate(html);
@@ -61,4 +62,4 @@ export default class MayuNavigationProgress extends HTMLElement {
   }
 }
 
-customElements.define("mayu-navigation-progress", MayuNavigationProgress);
+registry.define("mayu-navigation-progress", MayuNavigationProgress);

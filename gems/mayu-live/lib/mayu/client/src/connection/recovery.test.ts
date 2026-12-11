@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { mayuRoot } from "../ui/custom-elements/registry";
 import {
   getErrorCode,
   getErrorMessage,
@@ -65,17 +66,19 @@ describe("session-recovery", () => {
   });
 
   it("replaces the page, and the old session's error with it", async () => {
-    document.body.innerHTML = "<p>old</p><mayu-exception></mayu-exception>";
+    document.body.innerHTML = "<p>old</p><mayu-ui></mayu-ui>";
+    mayuRoot()!.innerHTML = "<mayu-exception></mayu-exception>";
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(
-        "<!DOCTYPE html>\n<html><head></head><body><p>new</p></body></html>",
+        "<!DOCTYPE html>\n<html><head></head><body><p>new</p><mayu-ui></mayu-ui></body></html>",
         { status: 200, headers: { "x-mayu-session-id": "next" } },
       ),
     );
 
     await expect(resetSessionEntirely()).resolves.toBe("/.mayu/session/next");
 
-    expect(document.body.innerHTML).toBe("<p>new</p>");
+    expect(document.body.innerHTML).toBe("<p>new</p><mayu-ui></mayu-ui>");
+    expect(mayuRoot()!.querySelector("mayu-exception")).toBeNull();
   });
 
   it("raises when reset response is missing x-mayu-session-id", async () => {

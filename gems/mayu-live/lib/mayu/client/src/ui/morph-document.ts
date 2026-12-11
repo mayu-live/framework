@@ -1,4 +1,5 @@
 import morphdom from "morphdom";
+import { mayuRoot } from "./custom-elements/registry";
 
 // Changes the document into the one the HTML describes, keeping the nodes
 // the two have in common. This module is loaded on demand, and morphdom with
@@ -11,20 +12,22 @@ import morphdom from "morphdom";
 export default function morphDocument(html: string, keepErrorOverlay = false) {
   const restore: Array<() => void> = [];
 
+  if (!keepErrorOverlay) {
+    mayuRoot()
+      ?.querySelectorAll("mayu-exception")
+      .forEach((e) => e.remove());
+  }
+
   morphdom(document.documentElement, html.replace(/^<!DOCTYPE html>\n/, ""), {
-    // The status indicator shows the state of this page's connection, which
-    // the server's copy knows nothing about.
+    // <mayu-ui> holds the runtime's own elements in its shadow root, such as
+    // the status of this page's connection, which the server's copy knows
+    // nothing about. morphdom doesn't enter shadow roots, so skipping the
+    // host keeps them.
     onBeforeElUpdated: (from, to) => {
-      if (from.localName === "mayu-ping") return false;
+      if (from.localName === "mayu-ui") return false;
       keepUserInput(from, to, restore);
       return true;
     },
-    onBeforeNodeDiscarded: (node) =>
-      !(
-        keepErrorOverlay &&
-        node instanceof Element &&
-        node.localName === "mayu-exception"
-      ),
   });
 
   for (const put of restore) put();

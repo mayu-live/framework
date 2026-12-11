@@ -50,7 +50,7 @@ class Mayu::Runtime::VNodes::RenderingTest < Minitest::Test
         "<body><header><h1>My webpage</h1></header>" \
         "<main><p>Welcome</p></main>" \
         "<footer><p>Copyright</p></footer>" \
-        "<mayu-ping ping=\"N/A\"></mayu-ping></body></html>\n",
+        "<mayu-ui></mayu-ui></body></html>\n",
       html
     )
   end

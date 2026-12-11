@@ -15,18 +15,18 @@ module Mayu
         H = Mayu::Runtime::H
 
         def initialize(descriptor, parent:, engine:)
-          super(inject_mayu_ping(descriptor), parent:, engine:)
+          super(inject_mayu_ui(descriptor), parent:, engine:)
         end
 
         def update(collector, descriptor)
-          super(collector, inject_mayu_ping(descriptor))
+          super(collector, inject_mayu_ui(descriptor))
         end
 
         private
 
-        def inject_mayu_ping(descriptor)
+        def inject_mayu_ui(descriptor)
           descriptor.with(
-            children: [*descriptor.children, H[:mayu_ping, ping: "N/A"]]
+            children: [*descriptor.children, H[:mayu_ui]]
           )
         end
       end

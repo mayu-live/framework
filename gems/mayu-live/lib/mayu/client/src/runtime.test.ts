@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("./ui/status", () => ({ updatePing: vi.fn() }));
 
 import Runtime from "./test-runtime";
+import { mayuRoot } from "./ui/custom-elements/registry";
 import { updatePing } from "./ui/status";
 
 function tree() {
@@ -912,29 +913,28 @@ describe("runtime resync", () => {
   });
 
   it("leaves the status indicator and the error overlay alone", async () => {
-    document.body.innerHTML =
-      '<button>Go</button><mayu-ping status="connected" ping="5ms"></mayu-ping><mayu-exception></mayu-exception>';
-    const withPing = tree();
-    withPing.children[0].children[1].children.push({
-      id: "ping",
-      name: "MAYU-PING",
+    document.body.innerHTML = "<button>Go</button><mayu-ui></mayu-ui>";
+    const root = mayuRoot()!;
+    root.innerHTML =
+      '<mayu-ping status="connected" ping="5ms"></mayu-ping><mayu-exception></mayu-exception>';
+    const withHost = tree();
+    withHost.children[0].children[1].children.push({
+      id: "mayu-ui",
+      name: "MAYU-UI",
       children: [],
     });
     const onCommandFailed = vi.fn();
     const runtime = new Runtime(vi.fn(), { onCommandFailed });
 
     await runtime.applyBatch([
-      [
-        "Resync",
-        page('<button>Go</button><mayu-ping ping="N/A"></mayu-ping>'),
-        withPing,
-      ],
+      ["Resync", page("<button>Go</button><mayu-ui></mayu-ui>"), withHost],
     ]);
 
-    const ping = document.querySelector("mayu-ping")!;
+    expect(mayuRoot()).toBe(root);
+    const ping = root.querySelector("mayu-ping")!;
     expect(ping.getAttribute("status")).toBe("connected");
     expect(ping.getAttribute("ping")).toBe("5ms");
-    expect(document.querySelector("mayu-exception")).not.toBeNull();
+    expect(root.querySelector("mayu-exception")).not.toBeNull();
     expect(onCommandFailed).not.toHaveBeenCalled();
   });
 

@@ -1,6 +1,7 @@
 import type { ErrorReport, SourceLine, TreeNode } from "../error-report";
 import h from "../h";
 import html from "./mayu-exception.html";
+import { registry } from "./registry";
 import { part, shadowTemplate } from "./shadow";
 
 const stamp = shadowTemplate(html);
@@ -129,4 +130,4 @@ function treeLine(nodes: TreeNode[]) {
   });
 }
 
-customElements.define("mayu-exception", MayuException);
+registry.define("mayu-exception", MayuException);

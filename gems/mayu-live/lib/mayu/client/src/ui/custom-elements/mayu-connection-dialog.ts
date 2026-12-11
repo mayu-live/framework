@@ -1,4 +1,5 @@
 import html from "./mayu-connection-dialog.html";
+import { registry } from "./registry";
 import { part, shadowTemplate } from "./shadow";
 
 const stamp = shadowTemplate(html);
@@ -150,4 +151,4 @@ export default class MayuConnectionDialog extends HTMLElement {
   }
 }
 
-customElements.define("mayu-connection-dialog", MayuConnectionDialog);
+registry.define("mayu-connection-dialog", MayuConnectionDialog);

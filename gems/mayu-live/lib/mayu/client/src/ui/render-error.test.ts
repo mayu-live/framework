@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { mayuRoot } from "./custom-elements/registry";
 import type { RenderErrorInfo } from "./error-report";
 import renderError from "./render-error";
 
@@ -20,7 +21,7 @@ function error(overrides: Partial<RenderErrorInfo>): RenderErrorInfo {
 
 // The overlay draws in its shadow root.
 function overlay() {
-  return document.querySelector("mayu-exception")!.shadowRoot!;
+  return mayuRoot()!.querySelector("mayu-exception")!.shadowRoot!;
 }
 
 function sectionHidden(listId: string) {
@@ -28,6 +29,10 @@ function sectionHidden(listId: string) {
 }
 
 describe("renderError", () => {
+  beforeEach(() => {
+    document.body.innerHTML = "<mayu-ui></mayu-ui>";
+  });
+
   afterEach(() => {
     document.body.innerHTML = "";
     vi.restoreAllMocks();
@@ -73,9 +78,9 @@ describe("renderError", () => {
 
     renderError(error({ source: "%p\n", line: 1 }));
 
-    expect(document.querySelector("mayu-exception")!.childNodes).toHaveLength(
-      0,
-    );
+    expect(
+      mayuRoot()!.querySelector("mayu-exception")!.childNodes,
+    ).toHaveLength(0);
   });
 
   it("replaces the overlay of an earlier error", () => {
@@ -84,7 +89,7 @@ describe("renderError", () => {
     renderError(error({ message: "first" }));
     renderError(error({ message: "second" }));
 
-    expect(document.querySelectorAll("mayu-exception")).toHaveLength(1);
+    expect(mayuRoot()!.querySelectorAll("mayu-exception")).toHaveLength(1);
     expect(overlay().getElementById("message")!.textContent).toBe("second");
   });
 
@@ -94,7 +99,7 @@ describe("renderError", () => {
     renderError(error({}));
     overlay().getElementById("close")!.click();
 
-    expect(document.querySelector("mayu-exception")).toBeNull();
+    expect(mayuRoot()!.querySelector("mayu-exception")).toBeNull();
   });
 
   it("highlights the source line named by a backtrace frame", () => {

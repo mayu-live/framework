@@ -1,14 +1,16 @@
-import MayuConnectionDialog from "./mayu-connection-dialog";
-import MayuNavigationProgress, {
-  type NavigationProgressState,
-} from "./mayu-navigation-progress";
+import type MayuConnectionDialog from "./mayu-connection-dialog";
+import "./mayu-connection-dialog";
+import type { NavigationProgressState } from "./mayu-navigation-progress";
+import type MayuNavigationProgress from "./mayu-navigation-progress";
+import "./mayu-navigation-progress";
 import html from "./mayu-ping.html";
+import { createElement, mayuRoot, registry } from "./registry";
 import { part, shadowTemplate } from "./shadow";
 
 const stamp = shadowTemplate(html);
 
-// The status of the page's connection. The server renders one <mayu-ping>
-// at the end of every body, and `ui/status.ts` sets its attributes:
+// The status of the page's connection. `pingElement()` below adds one to the
+// shadow root of <mayu-ui>, and `ui/status.ts` sets its attributes:
 //
 //   ping               the round trip time, as text
 //   status             "connected", "disconnected" or "transferring"
@@ -16,8 +18,7 @@ const stamp = shadowTemplate(html);
 //   reconnect-attempt  the number of the reconnect attempt
 //   reconnect-at       when the next attempt starts, in epoch milliseconds
 //
-// Attributes, because they can be set before this module has loaded. The
-// element draws the badge in the corner itself, and hands the rest to
+// The element draws the badge in the corner itself, and hands the rest to
 // <mayu-navigation-progress> and <mayu-connection-dialog> in its shadow
 // root.
 export default class MayuPing extends HTMLElement {
@@ -31,8 +32,13 @@ export default class MayuPing extends HTMLElement {
 
   #root = stamp(this);
   #badge = part<HTMLDivElement>(this.#root, "badge");
-  #progress = this.#root.appendChild(new MayuNavigationProgress());
-  #dialog = this.#root.appendChild(new MayuConnectionDialog());
+  // Created through Mayu's registry: `new` finds only global definitions.
+  #progress = this.#root.appendChild(
+    createElement<MayuNavigationProgress>("mayu-navigation-progress"),
+  );
+  #dialog = this.#root.appendChild(
+    createElement<MayuConnectionDialog>("mayu-connection-dialog"),
+  );
 
   // Keeps the badge in the bottom right corner of what is visible, also
   // while the page is zoomed in on.
@@ -90,4 +96,18 @@ export default class MayuPing extends HTMLElement {
   }
 }
 
-customElements.define("mayu-ping", MayuPing);
+registry.define("mayu-ping", MayuPing);
+
+// The page's <mayu-ping>, added to the shadow root of <mayu-ui> the first
+// time it is asked for. Null on a page without a <mayu-ui>.
+export function pingElement(): MayuPing | null {
+  const root = mayuRoot();
+  if (!root) return null;
+
+  const existing = root.querySelector<MayuPing>("mayu-ping");
+  if (existing) return existing;
+
+  const ping = createElement<MayuPing>("mayu-ping");
+  ping.setAttribute("ping", "N/A");
+  return root.appendChild(ping);
+}

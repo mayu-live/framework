@@ -1,10 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import "./mayu-ping";
+import { mayuRoot } from "./registry";
 
 function mount(attributes = "") {
-  document.body.innerHTML = `<mayu-ping ${attributes}></mayu-ping>`;
-  const ping = document.querySelector("mayu-ping")!;
+  document.body.innerHTML = "<mayu-ui></mayu-ui>";
+  mayuRoot()!.innerHTML = `<mayu-ping ${attributes}></mayu-ping>`;
+  const ping = mayuRoot()!.querySelector("mayu-ping")!;
   const root = ping.shadowRoot!;
   return {
     ping,
@@ -118,7 +120,7 @@ describe("mayu-ping connection dialog", () => {
     ping.remove();
     expect(element.open).toBe(false);
 
-    document.body.append(ping);
+    mayuRoot()!.append(ping);
     expect(element.open).toBe(true);
   });
 

@@ -1,5 +1,6 @@
 import "./custom-elements/mayu-exception";
 import type MayuException from "./custom-elements/mayu-exception";
+import { createElement, mayuRoot } from "./custom-elements/registry";
 import { logToConsole } from "./error-console";
 import { buildReport, type RenderErrorInfo } from "./error-report";
 
@@ -13,9 +14,15 @@ export default function renderError(error: RenderErrorInfo) {
 
   logToConsole(report);
 
-  const element = document.createElement("mayu-exception") as MayuException;
+  const element = createElement<MayuException>("mayu-exception");
   element.report = report;
 
-  document.querySelectorAll("mayu-exception").forEach((e) => e.remove());
-  document.body.appendChild(element);
+  removeErrorOverlay();
+  mayuRoot()?.appendChild(element);
+}
+
+export function removeErrorOverlay() {
+  mayuRoot()
+    ?.querySelectorAll("mayu-exception")
+    .forEach((e) => e.remove());
 }

@@ -11,14 +11,17 @@
 // The shadow root is filled in the constructor, so the parts exist for the
 // whole life of the element and no callback has to check for them.
 
+import { attachShadow } from "./registry";
+
 // Parses an element's HTML once. The function it returns gives an element a
-// shadow root with a copy of it.
+// shadow root with a copy of it. Custom elements in that root come from
+// Mayu's registry.
 export function shadowTemplate(html: string) {
   const template = document.createElement("template");
   template.innerHTML = html;
 
   return (host: HTMLElement): ShadowRoot => {
-    const root = host.shadowRoot ?? host.attachShadow({ mode: "open" });
+    const root = attachShadow(host);
     root.replaceChildren(template.content.cloneNode(true));
     return root;
   };

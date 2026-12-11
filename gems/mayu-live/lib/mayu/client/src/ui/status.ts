@@ -1,6 +1,15 @@
 import type MayuPing from "./custom-elements/mayu-ping";
 
-import("./custom-elements/mayu-ping");
+// <mayu-ping> and Mayu's registry load after the runtime has started, so
+// the page shows sooner. Updates made before then wait for them, in order.
+const module = import("./custom-elements/mayu-ping");
+
+function withPing(update: (element: MayuPing) => void) {
+  void module.then(({ pingElement }) => {
+    const element = pingElement();
+    if (element) update(element);
+  });
+}
 
 export type ConnectionStatus =
   "disconnected" | "connected" | "transferring" | "expired";
@@ -11,44 +20,38 @@ export type ReconnectStatus = {
   retryAt: number | null;
 };
 
-function getPingElement() {
-  return document.querySelector<MayuPing>("mayu-ping");
-}
-
 export function updatePing(value: number) {
-  getPingElement()?.setAttribute("ping", `${Math.round(value)}ms`);
+  withPing((element) => element.setAttribute("ping", `${Math.round(value)}ms`));
 }
 
 export function updateConnectionStatus(status: ConnectionStatus) {
-  getPingElement()?.setAttribute("status", status);
+  withPing((element) => element.setAttribute("status", status));
 }
 
 export function updateReconnectStatus(status: ReconnectStatus | null) {
-  const element = getPingElement();
-  if (!element) return;
+  withPing((element) => {
+    if (status?.retryAt) {
+      element.setAttribute("reconnect-at", String(status.retryAt));
+    } else {
+      element.removeAttribute("reconnect-at");
+    }
 
-  if (status?.retryAt) {
-    element.setAttribute("reconnect-at", String(status.retryAt));
-  } else {
-    element.removeAttribute("reconnect-at");
-  }
-
-  if (status) {
-    element.setAttribute("reconnect-attempt", String(status.attempt));
-  } else {
-    element.removeAttribute("reconnect-attempt");
-  }
+    if (status) {
+      element.setAttribute("reconnect-attempt", String(status.attempt));
+    } else {
+      element.removeAttribute("reconnect-attempt");
+    }
+  });
 }
 
 export function updateNavigationProgress(
   state: NavigationProgressState | null,
 ) {
-  const element = getPingElement();
-  if (!element) return;
-
-  if (state) {
-    element.setAttribute("navigation", state);
-  } else {
-    element.removeAttribute("navigation");
-  }
+  withPing((element) => {
+    if (state) {
+      element.setAttribute("navigation", state);
+    } else {
+      element.removeAttribute("navigation");
+    }
+  });
 }
