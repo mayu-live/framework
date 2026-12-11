@@ -29,7 +29,9 @@ legacy vnodes system and is now wired into `Mayu::Runtime::Engine` and sessions.
   - Navigation completion follows route commands; after a view transition it is
     sent in a subsequent batch so the browser has finished the animation.
 - `CreateTree` enforces a single `DOM::IdNode` root.
-- Chunked updates with a configurable `update_budget` and metrics.
+- Chunked updates with a configurable `update_budget` and metrics. The
+  chunks of an update with a view transition are sent together, so that it is
+  animated as a whole.
 
 ### Lifecycle + updates
 

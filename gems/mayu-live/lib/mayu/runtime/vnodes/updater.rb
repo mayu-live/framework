@@ -30,6 +30,9 @@ module Mayu
           @output_queue = output_queue
           @task = nil
           @engine = nil
+          # The updates that paused during a view transition, see
+          # #update_nodes_completely. Nil the rest of the time.
+          @paused_updates = nil
         end
 
         def start(parent_task: Async::Task.current, engine: nil)
@@ -80,7 +83,11 @@ module Mayu
         end
 
         def enqueue(vnode)
-          @queue.enqueue(vnode)
+          if @paused_updates && vnode.is_a?(VChildren)
+            @paused_updates << vnode
+          else
+            @queue.enqueue(vnode)
+          end
         end
 
         def synchronize
@@ -113,22 +120,10 @@ module Mayu
             end
           end
 
-          updates.each do |node, descriptor|
-            next if node.removed?
-            checkpoint = command_collector.checkpoint
-            begin
-              if descriptor
-                node.update(command_collector, descriptor)
-              else
-                node.update(command_collector)
-              end
-            rescue VComponent::UnhandledRenderError => e
-              @engine&.root&.resolve_render_error(
-                command_collector,
-                e,
-                checkpoint
-              )
-            end
+          if updates.each_key.any? { view_transition_pending?(it) }
+            update_nodes_completely(updates, command_collector)
+          else
+            update_nodes(updates, command_collector)
           end
 
           # Listener registration is committed only after every update in
@@ -150,9 +145,7 @@ module Mayu
             navigation_completion = Commands::NavigationComplete[navigation_id]
           end
           transition_nodes =
-            updates.keys.select do |node|
-              !node.instance_variable_get(:@__view_transition_pending).nil?
-            end
+            updates.keys.select { view_transition_pending?(it) }
 
           if resync
             # The page carries everything this pass changed, so its DOM
@@ -211,6 +204,48 @@ module Mayu
             )
           end
         end
+
+        # Updates that pause when they exceed the update budget normally
+        # resume in a later pass. The browser animates a view transition to
+        # the state its commands leave the page in, so here they resume in the
+        # same pass, and everything is sent together. Other fibers still get
+        # to run in between.
+        def update_nodes_completely(updates, command_collector)
+          @paused_updates = []
+          update_nodes(updates, command_collector)
+
+          until @paused_updates.empty?
+            Fiber.scheduler.yield
+            paused = @paused_updates
+            @paused_updates = []
+            update_nodes(paused.to_h { [it, nil] }, command_collector)
+          end
+        ensure
+          @paused_updates = nil
+        end
+
+        def update_nodes(updates, command_collector)
+          updates.each do |node, descriptor|
+            next if node.removed?
+            checkpoint = command_collector.checkpoint
+            begin
+              if descriptor
+                node.update(command_collector, descriptor)
+              else
+                node.update(command_collector)
+              end
+            rescue VComponent::UnhandledRenderError => e
+              @engine&.root&.resolve_render_error(
+                command_collector,
+                e,
+                checkpoint
+              )
+            end
+          end
+        end
+
+        def view_transition_pending?(node) =
+          !node.instance_variable_get(:@__view_transition_pending).nil?
       end
     end
   end
