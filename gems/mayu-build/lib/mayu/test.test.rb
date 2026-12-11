@@ -42,6 +42,28 @@ class Mayu::Test::Test < Mayu::Test::Case
     end
   end
 
+  class Row < Mayu::Component::Base
+    def render = H[:li, "Row"]
+  end
+
+  class Rows < Mayu::Component::Base
+    def initialize
+      @size = 1
+    end
+
+    def mount = loop { sleep 1 }
+
+    def add = update!(@size = 500)
+
+    def render
+      H[
+        :section,
+        H[:button, "Add", onclick: H.callback(self, :add)],
+        H[:ul, Array.new(@size) { |i| H[Row, key: i] }]
+      ]
+    end
+  end
+
   class InputMirror < Mayu::Component::Base
     def initialize
       @value = ""
@@ -370,5 +392,12 @@ class Mayu::Test::Test < Mayu::Test::Case
       screen.get_by_role(:button, name: "Crash").click
     end
     assert_equal("click failed", error.message)
+  end
+
+  def test_stops_in_the_middle_of_a_long_update
+    screen = render(Rows)
+    screen.get_by_role(:button, name: "Add").click
+
+    assert_same(screen, screen.stop)
   end
 end

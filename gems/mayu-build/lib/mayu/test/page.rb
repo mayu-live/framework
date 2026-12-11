@@ -113,7 +113,7 @@ module Mayu
 
       def start
         @task ||=
-          Async do
+          Async do |task|
             @engine.start
 
             loop do
@@ -125,15 +125,21 @@ module Mayu
               batch.complete
             end
           ensure
-            @engine.stop
-            @task = nil
+            # Stopping components switches fibers, so #stop has to wait for
+            # this instead of stopping the engine a second time.
+            task.defer_cancel do
+              @engine.stop
+              @task = nil
+            end
           end
       end
 
       def stop
-        @task&.stop
-        @task = nil
-        @engine.stop
+        if (task = @task)
+          task.stop
+          task.wait
+        end
+
         self
       end
 
