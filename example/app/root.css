@@ -224,3 +224,8 @@ body {
   color: var(--link-hover-color);
   text-decoration: underline;
 }
+
+:global(code) {
+  font-family: var(--font-mono);
+  font-size: 1em;
+}
