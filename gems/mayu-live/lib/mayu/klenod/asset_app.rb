@@ -27,11 +27,26 @@ module Mayu
 
         # The HTTP server derives content-length from the body, and HTTP/2
         # clients reject a response that repeats it.
+        asset_headers = response.headers.except("content-length")
+        asset_headers["content-type"] = with_charset(asset_headers["content-type"])
+
         Protocol::HTTP::Response[
           response.status,
-          response.headers.except("content-length").merge(headers),
+          asset_headers.merge(headers),
           response.body
         ]
+      end
+
+      private
+
+      # Klenod writes text as UTF-8 but doesn't say so. Without a charset, a
+      # browser reads a stylesheet in the encoding of the page that loads it,
+      # which can turn `content: "▶"` into "â–¶".
+      def with_charset(content_type)
+        return content_type unless content_type&.start_with?("text/")
+        return content_type if content_type.include?("charset=")
+
+        "#{content_type}; charset=utf-8"
       end
     end
   end
