@@ -6,9 +6,8 @@
 .layout
   %SiteMenu.menu(breakpoint="(min-width: 79rem)")
     .menubar
-      %button.toggle(type="button" popovertarget="site-menu")
+      %button.toggle(type="button" popovertarget="site-menu" title="Open menu")
         %Icon(name="bars")
-        Menu
     %nav#site-menu(popover="auto")
       .panelHeader
         %span.panelTitle Menu
@@ -52,18 +51,26 @@
     pointer-events: none;
   }
 
-  .toggle {
-    display: inline-flex;
-    align-items: center;
-    gap: .5em;
-    padding: .4em .9em;
-    border: var(--thin-border);
+  /* The close button opens up exactly where the toggle is, so they share
+     their size, and .menubar and .panelHeader share their padding. */
+  .toggle,
+  .close {
+    display: grid;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    padding: 0;
+    border: 1px solid transparent;
     border-radius: 999px;
-    background: var(--surface-raised);
+    background: transparent;
     color: var(--text);
-    font: inherit;
-    font-weight: 500;
+    font-size: 1.1rem;
     cursor: pointer;
+  }
+
+  .toggle {
+    border-color: var(--border);
+    background: var(--surface-raised);
     pointer-events: auto;
     box-shadow: var(--shadow-bar);
     anchor-name: --site-menu;
@@ -73,44 +80,33 @@
     border-color: var(--border-strong);
   }
 
-  .toggle Icon {
-    color: var(--text-muted);
-  }
-
-  /* Narrow screens: the navigation is a sheet dropping from the top edge. */
+  /* Narrow screens: the navigation is a sheet below the header. */
   nav {
-    --popover-transition-duration: 200ms;
+    /* The toggle with its padding, plus the border. */
+    --panel-header-height: calc(3.5rem + 1px);
 
     position: fixed;
-    inset: 0 0 auto 0;
+    inset: var(--header-height) 0 auto 0;
     width: 100%;
-    max-height: 100dvh;
-    overflow-y: auto;
+    overflow: hidden;
+    overscroll-behavior: contain;
     margin: 0;
-    padding: 0 0 1rem;
+    padding: 0;
     border: 0;
     border-bottom: var(--thin-border);
     border-radius: 0 0 var(--radius) var(--radius);
     background: var(--surface-raised);
     color: var(--text);
     box-shadow: var(--shadow-lg);
-    opacity: 0;
-    transform: translateY(-1rem);
-    transition:
-      display var(--popover-transition-duration) ease allow-discrete,
-      overlay var(--popover-transition-duration) ease allow-discrete,
-      opacity var(--popover-transition-duration) ease,
-      transform var(--popover-transition-duration) ease;
   }
 
   .panelHeader {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    height: var(--header-height);
-    padding: 0 1rem 0 1.5rem;
+    height: var(--panel-header-height);
+    padding: 0 1.5rem;
     border-bottom: var(--thin-border);
-    margin-bottom: .5rem;
   }
 
   .panelTitle {
@@ -118,37 +114,22 @@
     color: var(--text-muted);
   }
 
-  .close {
-    display: grid;
-    place-items: center;
-    width: 2.25rem;
-    height: 2.25rem;
-    border: 0;
-    border-radius: 999px;
-    background: transparent;
-    color: var(--text);
-    font-size: 1.1rem;
-    cursor: pointer;
-  }
-
   .close:hover,
   .close:focus-visible {
     background: var(--border);
   }
 
-  nav:popover-open {
-    opacity: 1;
-    transform: translateY(0);
-  }
-
-  @starting-style {
-    nav:popover-open {
-      opacity: 0;
-      transform: translateY(-1rem);
-    }
+  /* Only the links scroll, so the close button stays where it is. */
+  .sticky {
+    max-height: calc(100dvh - var(--header-height) - var(--panel-header-height));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: .5rem 0 1rem;
   }
 
   nav::backdrop {
+    /* The header stays visible and usable. */
+    inset: var(--header-height) 0 0 0;
     background: oklch(0% 0 0 / 45%);
     backdrop-filter: blur(4px);
   }
@@ -201,9 +182,6 @@
       border-radius: 0;
       background: var(--menu-background);
       box-shadow: none;
-      opacity: 1;
-      transform: none;
-      transition: none;
     }
 
     .menu {
@@ -217,15 +195,85 @@
       position: sticky;
       top: var(--header-height);
       max-height: calc(100dvh - var(--header-height));
-      overflow-y: auto;
+      overscroll-behavior: auto;
       scrollbar-width: thin;
-      padding: .5rem 0 1rem;
     }
   }
 
-  @media (prefers-reduced-motion: reduce) {
+  /* The sheet rolls down from under the header. It is clipped instead of
+     moved, so it never covers the header and the close button stays put.
+     The links follow the edge down and the close icon turns into place. */
+  @media (width < 79rem) and (prefers-reduced-motion: no-preference) {
     nav {
-      transition: none;
+      --duration: 220ms;
+      --easing: cubic-bezier(0.4, 0, 0.7, 0.2);
+
+      clip-path: inset(0 0 100% 0);
+      transition:
+        display var(--duration) allow-discrete,
+        overlay var(--duration) allow-discrete,
+        clip-path var(--duration) var(--easing);
+    }
+
+    nav::backdrop {
+      opacity: 0;
+      transition:
+        display var(--duration) allow-discrete,
+        overlay var(--duration) allow-discrete,
+        opacity var(--duration) ease;
+    }
+
+    .sticky {
+      opacity: 0;
+      transform: translateY(-4rem);
+      transition:
+        opacity var(--duration) ease,
+        transform var(--duration) var(--easing);
+    }
+
+    .close {
+      transform: rotate(-180deg);
+      transition: transform var(--duration) var(--easing);
+    }
+
+    nav:popover-open {
+      --duration: 400ms;
+      --easing: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+      /* Past the bottom edge, to leave room for the shadow. */
+      clip-path: inset(0 0 -4rem 0);
+    }
+
+    nav:popover-open::backdrop {
+      opacity: 1;
+    }
+
+    nav:popover-open .sticky {
+      opacity: 1;
+      transform: none;
+    }
+
+    nav:popover-open .close {
+      transform: none;
+    }
+
+    @starting-style {
+      nav:popover-open {
+        clip-path: inset(0 0 100% 0);
+      }
+
+      nav:popover-open::backdrop {
+        opacity: 0;
+      }
+
+      nav:popover-open .sticky {
+        opacity: 0;
+        transform: translateY(-4rem);
+      }
+
+      nav:popover-open .close {
+        transform: rotate(-180deg);
+      }
     }
   }
 
