@@ -1,5 +1,6 @@
 :ruby
   Heading = import("/components/Layout/Heading")
+  FileTree = import("./FileTree")
 
 %article
   %slot
@@ -25,7 +26,24 @@
       .content
         %slot(name="detail")
 
+  %Heading(level=3) Files
+  %p
+    The directory names decide what each file matches. Choose a file to see its
+    source.
+  .files
+    %FileTree(path="app/pages/demos/(routing)")
+
 :css
+  .files {
+    padding: 1rem;
+    border: var(--thin-border);
+    border-radius: var(--radius);
+    background: var(--surface-sunken);
+    font-family: var(--font-mono);
+    font-size: .875em;
+    overflow-x: auto;
+  }
+
   .slots {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));

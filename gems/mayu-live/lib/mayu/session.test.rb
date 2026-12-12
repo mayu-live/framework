@@ -953,6 +953,7 @@ class Mayu::SessionTest < Minitest::Test
     one_segment = render.call("/demos/segments/alpha")
     assert_includes(one_segment, "Details for")
     assert_includes(one_segment, "Segments: alpha")
+    assert_includes(one_segment, "/%40detail/%5Bname%5D/%2Bpage.haml")
 
     two_segments = render.call("/demos/segments/alpha/beta")
     refute_includes(two_segments, "Details for")

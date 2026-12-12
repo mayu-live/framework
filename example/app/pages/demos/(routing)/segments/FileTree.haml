@@ -1,0 +1,46 @@
+:ruby
+  Name = import("/pages/demos/tree/Name")
+  Link = import("/components/UI/Link")
+
+  # The directory that contains `app`.
+  ROOT = File.expand_path("../../../../..", __dir__)
+
+  def initialize
+    @directories, @files =
+      Dir
+        .children(File.join(ROOT, $path))
+        .reject { it.start_with?(".") }
+        .sort
+        .map { File.join($path, it) }
+        .partition { File.directory?(File.join(ROOT, it)) }
+  end
+
+  # Route directories contain characters such as `[` that a URL has to escape.
+  def source_href(path)
+    File.join("/demos/tree", *path.split("/").map { URI.encode_uri_component(it) })
+  end
+
+%div
+  %Name(icon="folder-open" color="var(--blue)")
+    = "#{File.basename($path)}/"
+  %ul
+    = @directories.map do |path|
+      %li[path]
+        %Self(path=path)
+    = @files.map do |path|
+      %li[path]
+        %Name(icon="file-code")
+          %Link{href: source_href(path)}= File.basename(path)
+
+:css
+  ul {
+    list-style-type: none;
+    margin: 0;
+    margin-left: 1em;
+    padding: 0;
+  }
+
+  li {
+    margin: 0;
+    padding: 0;
+  }
