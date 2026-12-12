@@ -1,0 +1,90 @@
+:ruby
+  # @@theme comes from the H.context around this preview, and @@set_theme
+  # from the one in root.haml, since nothing in between provides it.
+  Button = import("/components/Form/Button")
+
+  LABELS = { "system" => "System", "light" => "Light", "dark" => "Dark" }
+
+:ruby
+  theme = @@theme
+  selected = theme == $site_theme
+
+%figure.preview{
+  style: { color_scheme: theme == "system" ? "light dark" : theme },
+  class: { selected: }
+}
+  .sample(aria-hidden="true")
+    .title Mayu Live
+    .line
+    .line.short
+    .chips
+      %span.chip.accent
+      %span.chip
+  %figcaption
+    %code= "@@theme = #{theme.inspect}"
+    %Button(value=theme onclick=@@set_theme disabled=selected)
+      = selected ? "Current theme" : "Use #{LABELS.fetch(theme)}"
+
+:css
+  .preview {
+    display: grid;
+    gap: 0.75em;
+    margin: 0;
+    padding: 0.75em;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+  }
+
+  .selected {
+    border-color: var(--accent);
+    outline: 2px solid var(--accent-soft);
+  }
+
+  .sample {
+    display: grid;
+    gap: 0.5em;
+    padding: 1em;
+    border-radius: var(--radius-sm);
+    background: var(--surface-raised);
+  }
+
+  .title {
+    font-family: var(--font-heading);
+    font-weight: 500;
+  }
+
+  .line {
+    height: 0.5em;
+    border-radius: 1em;
+    background: var(--border-strong);
+  }
+
+  .short {
+    width: 60%;
+  }
+
+  .chips {
+    display: flex;
+    gap: 0.5em;
+  }
+
+  .chip {
+    width: 3em;
+    height: 1.25em;
+    border-radius: 1em;
+    background: var(--surface-sunken);
+    border: 1px solid var(--border);
+  }
+
+  .chip.accent {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+
+  figcaption {
+    display: grid;
+    gap: 0.5em;
+  }

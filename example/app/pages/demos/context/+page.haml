@@ -1,17 +1,8 @@
 :ruby
   Heading = import("/components/Layout/Heading")
-  Consumer = import("./Consumer")
-  Hello = import("./Hello")
+  ThemePreview = import("./ThemePreview")
 
-  THEMES = %w[light dark]
-
-  def initialize
-    @theme = THEMES.first
-  end
-
-  def handle_set_theme(e)
-    @theme = e.dig(:currentTarget, :value)
-  end
+  THEMES = %w[system light dark]
 
 %head
   %title Context
@@ -19,27 +10,55 @@
 %article
   %Heading(level=2) Context
 
-  %p This demo shows how to use context in a component.
+  %p
+    %code<> H.context
+    provides values to every component below it, which read them as
+    %code< @@name
+    \. This site's
+    %code<> root.haml
+    provides the theme as
+    %code<> @@theme
+    and a callback that changes it as
+    %code< @@set_theme
+    \. The theme button at the top right of the page reads both.
 
-  %p This is what the tree looks like:
+  %p.current
+    The site theme is
+    %strong<= @@theme
+    \. Change it with the theme button, or pick one below.
 
-  %ul
-    %li
-      page.haml
-      %ul
-        %li Consumer.haml
-        %li
-          Hello.haml
-          %ul
-            %li Consumer.haml
+  %Heading(level=3) Overriding a value
 
-  %div
-    Theme:
+  %p
+    Each preview is wrapped in its own
+    %code< H.context(theme:)
+    , so it reads its own
+    %code< @@theme
+    \. A component gets each value from the nearest provider of that name,
+    so the previews still reach
+    %code<> @@set_theme
+    in
+    %code< root.haml
+    \.
+
+  %ul.previews
     = THEMES.map do |theme|
-      %label[theme]
-        %input(type="radio" name="theme" value=theme onchange=handle_set_theme){checked: @theme == theme}
-        = theme.to_s.capitalize
+      %li[theme]
+        = H.context(theme:) do
+          %ThemePreview(site_theme=@@theme)
 
-  = H.context(theme: @theme) do
-    %Consumer
-    %Hello
+:css
+  .current {
+    padding: 0.75em 1em;
+    border-radius: var(--radius-sm);
+    background: var(--accent-soft);
+  }
+
+  .previews {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(14em, 1fr));
+    gap: 1em;
+    margin: 0;
+    padding: 0;
+    list-style-type: none;
+  }
