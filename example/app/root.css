@@ -98,6 +98,8 @@
     oklch(28% 0.06 var(--hue-navy) / 25%),
     oklch(100% 0 0 / 18%)
   );
+  /* Code blocks are dark in both themes. */
+  --code-scrollbar-thumb: oklch(100% 0 0 / 25%);
 
   --accent-color: var(--accent);
   accent-color: var(--accent-color);
