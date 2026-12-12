@@ -2,34 +2,35 @@
   Heading = import("/components/Layout/Heading")
   HighlightedCodeBlock = import("/components/UI/HighlightedCodeBlock")
   Select = import("/components/Form/Select")
-  I18n = import("/lib/I18n")
+  Locales = import("/lib/Locales")
   BikeCard = import("./BikeCard")
   Cart = import("./Cart")
-
-  LOCALES = {
-    "en-US" => "English (US)",
-    "en-GB" => "English (UK)",
-    "es-ES" => "Español (España)",
-    "es-MX" => "Español (México)",
-    "sv-SE" => "Svenska"
-  }.freeze
 
   # The files behind BikeCard::Translations, by locale.
   SOURCES = Dir[File.join(__dir__, "BikeCard.intl.*.toml")].to_h do |path|
     [File.basename(path)[/\.intl\.(.+)\.toml\z/, 1], File.read(path)]
   end.freeze
 
-  HELPER_SOURCE = <<~'RUBY'
-    def t(key, **) = I18n.translate(Translations, @@locale, key, **)
-  RUBY
+  PROVIDER_SOURCE = <<~HAML
+    = H.context(locale: @locale) do
+      %BikeCard
+      %Cart
+  HAML
+
+  LOOKUP_SOURCE = <<~HAML
+    %dt= _("color.label")
+    %p= _("items", count: @count)
+  HAML
+
+  HOOKS_SOURCE = File.read(File.expand_path("../../../hooks.rb", __dir__))
 
   def initialize
-    @locale = LOCALES.keys.first
+    @locale = session_context[:locale] || Locales.keys.first
   end
 
   def handle_set_locale(e)
     value = e.dig(:currentTarget, :value)
-    @locale = value if LOCALES.key?(value)
+    @locale = value if Locales.key?(value)
   end
 
 %head
@@ -43,7 +44,7 @@
     language or region. Pick a language to see both components below change.
 
   %Select(label="Language" onchange=handle_set_locale value=@locale){aria: { label: "Language" }}
-    = LOCALES.map do |locale, name|
+    = Locales.map do |locale, name|
       %option[locale](value=locale lang=locale)= name
 
   .example(lang=@locale)
@@ -55,7 +56,7 @@
 
   %p
     Text is looked up in
-    = I18n.lookup_order(@locale).map.with_index do |locale, i|
+    = Mayu::Component::I18n.lookup_order(@locale).map.with_index do |locale, i|
       = unless i.zero?
         = ", then "
       %code[locale]<= locale
@@ -63,31 +64,42 @@
     English fills in whatever is missing. These are the files that
     %code<> BikeCard.haml
     uses for
-    %strong<= LOCALES.fetch(@locale)
+    %strong<= Locales.fetch(@locale)
     \:
 
   .sources
-    = I18n.lookup_order(@locale).select { SOURCES.key?(it) }.map do |locale|
+    = Mayu::Component::I18n.lookup_order(@locale).select { SOURCES.key?(it) }.map do |locale|
       %HighlightedCodeBlock[locale](language="toml" filename="BikeCard.intl.#{locale}.toml")
         = SOURCES.fetch(locale)
 
   %Heading(level=3) Looking up text
 
-  %p
-    The files become a
-    %code<> Translations
-    constant in the component. The page provides the chosen locale with
-    %code< H.context(locale:)
-    , and each component has a helper that reads both:
+  %p The page provides the chosen locale to the components below it:
 
-  %HighlightedCodeBlock(language="ruby")= HELPER_SOURCE
+  %HighlightedCodeBlock(language="haml")= PROVIDER_SOURCE
 
   %p
-    %code> I18n
-    is a small module in this app, in
-    %code< app/lib/I18n.rb
-    \. It also fills in values and picks plural forms. The delivery date is
-    formatted by the browser.
+    Every component has a method named
+    %code<> _
+    that looks up its own text in that locale. It can also fill in values
+    and pick the plural form that goes with a count:
+
+  %HighlightedCodeBlock(language="haml")= LOOKUP_SOURCE
+
+  %p The delivery date is formatted by the browser.
+
+  %Heading(level=3) Detecting the language
+
+  %p
+    The page starts in the language your browser asks for. A hook in
+    %code<> app/hooks.rb
+    picks the best match from the
+    %code<> Accept-Language
+    header, and the page reads it from
+    %code< session_context[:locale]
+    \:
+
+  %HighlightedCodeBlock(language="ruby" filename="app/hooks.rb")= HOOKS_SOURCE
 
 :css
   .example,

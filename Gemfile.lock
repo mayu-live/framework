@@ -33,6 +33,7 @@ PATH
       base64 (~> 0.3)
       brotli (~> 0.8)
       dotenv (~> 3.2)
+      http-accept (~> 2.2)
       klenod-rack (= 0.0.35)
       klenod-runtime (= 0.0.35)
       mime-types (~> 3.7)

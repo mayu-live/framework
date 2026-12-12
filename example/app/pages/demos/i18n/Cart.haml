@@ -2,7 +2,6 @@
   Button = import("/components/Form/Button")
   Card = import("/components/UI/Card")
   Heading = import("/components/Layout/Heading")
-  I18n = import("/lib/I18n")
 
   # Keeps the total a visitor can reach reasonable.
   MAX_COUNT = 99
@@ -14,15 +13,13 @@
   def handle_add = @count = [@count + 1, MAX_COUNT].min
   def handle_remove = @count = [@count - 1, 0].max
 
-  def t(key, **) = I18n.translate(Translations, @@locale, key, **)
-
 %Card.card
-  %Heading(level=3)= t("title")
+  %Heading(level=3)= _("title")
   %p(role="status")
-    = @count.zero? ? t("empty") : t("items", count: @count)
+    = @count.zero? ? _("empty") : _("items", count: @count)
   .actions
-    %Button(type="button" onclick=handle_add)= t("actions.add")
-    %Button(type="button" onclick=handle_remove disabled=@count.zero?)= t("actions.remove")
+    %Button(type="button" onclick=handle_add)= _("actions.add")
+    %Button(type="button" onclick=handle_remove disabled=@count.zero?)= _("actions.remove")
 
 :css
   .card {

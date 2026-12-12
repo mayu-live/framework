@@ -11,6 +11,7 @@ require_relative "../runtime/h"
 require_relative "../runtime/ref"
 require_relative "css_units"
 require_relative "fetch"
+require_relative "i18n"
 require_relative "browser"
 require_relative "../not_found"
 
@@ -23,6 +24,7 @@ module Mayu
 
       using CSSUnits::Refinements
       include Fetch::Helper
+      include I18n::Helper
 
       def self.module_path = nil
 

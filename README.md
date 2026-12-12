@@ -59,6 +59,7 @@ having to configure anything!
   - [Scoped CSS](#scoped-css)
   - [State management](#state-management)
   - [Path based routing](#path-based-routing)
+  - [Internationalization](#internationalization)
   - [Hot reloading](#hot-reloading)
   - [Optimized data transfer](#optimized-data-transfer)
   - [Realtime metrics](#realtime-metrics)
@@ -486,6 +487,71 @@ requests render the page while non-HTML requests use the handler.
 Header values may be strings or arrays of strings. Each array entry becomes a
 separate header field, so `"set-cookie" => [cookie_a, cookie_b]` preserves both
 cookies.
+
+## Internationalization
+
+Put a component's translations in TOML files next to it, one for each language
+or region:
+
+```
+app/components/BikeCard.haml
+app/components/BikeCard.intl.en.toml
+app/components/BikeCard.intl.en-GB.toml
+app/components/BikeCard.intl.es.toml
+```
+
+```toml
+# BikeCard.intl.en.toml
+greeting = "Hello, %{name}!"
+
+[color]
+label = "Color"
+
+[items]
+one = "%{count} bicycle"
+other = "%{count} bicycles"
+```
+
+Look up text with `_`. Dots reach into tables, named values replace `%{name}`,
+and `count:` picks `one` or `other`:
+
+```haml
+%h2= _("greeting", name: @name)
+%dt= _("color.label")
+%p= _("items", count: @count)
+```
+
+Provide the locale to the components below with `H.context`:
+
+```haml
+= H.context(locale: "en-GB") do
+  %BikeCard
+```
+
+Each text is looked up in `en-GB`, then `en`, so a regional file only needs what
+differs from its language. Text missing from both comes from the default locale,
+which is `en` unless you also provide `default_locale:`. A key without any text
+renders as the key.
+
+### Detecting the language
+
+Pick the visitor's locale from the `Accept-Language` header in the
+[`prepare_session` hook](docs/session-hooks.md#preparing-a-session):
+
+```ruby
+# app/hooks.rb
+def self.prepare_session(request)
+  header = request.headers["accept-language"]
+
+  {locale: Mayu::Component::I18n.preferred_locale(header, %w[en-US en-GB es-ES])}
+end
+```
+
+Components read it from `session_context[:locale]`. Without a match, it is the
+first locale in the list.
+
+See [the internationalization demo](https://github.com/mayu-live/framework/tree/main/example/app/pages/demos/i18n)
+for a page with a language picker.
 
 ## Hot reloading
 

@@ -2,23 +2,20 @@
   Card = import("/components/UI/Card")
   Heading = import("/components/Layout/Heading")
   IntlTime = import("/components/IntlTime.tsx")
-  I18n = import("/lib/I18n")
 
   # Noon UTC is the same day in nearly every time zone.
   DELIVERY = "2027-03-04T12:00:00Z"
 
-  def t(key, **) = I18n.translate(Translations, @@locale, key, **)
-
 %Card.card
-  %Heading(level=3)= t("name")
-  %p= t("description")
+  %Heading(level=3)= _("name")
+  %p= _("description")
   %dl
     = %w[color frame tires].map do |detail|
       %div[detail]
-        %dt= t("#{detail}.label")
-        %dd= t("#{detail}.value")
+        %dt= _("#{detail}.label")
+        %dd= _("#{detail}.value")
     %div
-      %dt= t("delivery")
+      %dt= _("delivery")
       %dd
         %IntlTime(lang=@@locale time=DELIVERY date_style="long")
 
