@@ -74,7 +74,7 @@ module Mayu
 
         def tree_path = [{name: "#document"}]
 
-        attr_reader :head, :styles, :scripts, :custom_elements
+        attr_reader :head, :scripts, :custom_elements
 
         def update(collector, descriptor = nil)
           checkpoint = collector.checkpoint

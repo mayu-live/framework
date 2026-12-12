@@ -504,10 +504,6 @@ module Mayu
       @engine.listener_commands
     end
 
-    def styles
-      @engine.styles
-    end
-
     def transfer!
       check_valid!
       @transferring = true

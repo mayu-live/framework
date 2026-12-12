@@ -451,10 +451,6 @@ module Mayu
         @root.listener_commands
       end
 
-      def styles
-        @root.styles
-      end
-
       def update(descriptor)
         @root.update(VNodes::NullCommandCollector.new, descriptor)
       end

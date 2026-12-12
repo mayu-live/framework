@@ -10,6 +10,7 @@ require "mayu/test"
 class Mayu::Server::SessionHooksTest < Minitest::Test
   def setup
     @environment = Mayu::Environment.allocate
+    @environment.instance_variable_set(:@runtime_preload_paths, ["/.mayu/runtime/main-testhash.js"])
     # Module loading is covered by Environment tests; keep these server tests
     # focused on invoking the hooks with their original callable signatures.
     hooks = @hooks = {}

@@ -351,16 +351,6 @@ This will be inserted into `<head>`:
 />
 ```
 
-The browser will also be made aware of the assets used on a page via the
-[Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Link)-header,
-so that they can load even before the browser starts parsing the HTML.
-
-    $ curl -i https://localhost:9292 -k
-    HTTP/2 200
-    content-length: 5260
-    content-type: text/html; charset=utf-8
-    link: </__mayu/static/jkA-D11H90ChVHYqIOKn8I_A4w2MJ4nG-UEVP19UGqg=.js>; rel=preload; as=script; crossorigin=anonymous; fetchpriority=high, </__mayu/static/NtXGjOdgHqDJUnAhmk3NwuzFnkk8Z1NlBCE_XykVE-8=.css>; rel=preload; as=style, </__mayu/static/u6rK2NKHRcFKribL1sMcDdr1gXHbgYIVznfN5RJEKCA=.css>; rel=preload; as=style, </__mayu/static/shJPApqH5hptQERL4DivMTX42leUQRht9vGW4X_Rr84=.css>; rel=preload; as=style, </__mayu/static/ZStAGN7uGe7CU3cxSgAIOL550d1VDqVDUzdiQuFOXo8=.css>; rel=preload; as=style
-
 ### Separate CSS-files
 
 If you have very complex CSS, or maybe generate CSS-files,

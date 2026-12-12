@@ -47,7 +47,6 @@ class Mayu::Server::AppTest < Minitest::Test
     def params = {}
   end
   Environment = Data.define(:module_provider)
-  Session = Data.define(:styles)
   Provider =
     Data.define(:exports_module) do
       def entry(name) = name
@@ -311,11 +310,11 @@ class Mayu::Server::AppTest < Minitest::Test
     refute_includes(response.body.join, "Invalid attribute list")
   end
 
-  PageSession = Data.define(:id, :styles, :route_status) do
+  PageSession = Data.define(:id, :route_status) do
     def render = "<html></html>"
   end
   PageEnvironment = Data.define(:module_provider, :metrics) do
-    def runtime_main_js_path = "/.mayu/runtime/main-testhash.js"
+    def runtime_preload_paths = %w[/.mayu/runtime/main-testhash.js /.mayu/runtime/registry-testhash.js]
     def config = self
     def server = self
     def public_origin = nil
@@ -491,28 +490,24 @@ class Mayu::Server::AppTest < Minitest::Test
     assert_equal(404, response.status)
   end
 
-  RuntimeEnvironment =
-    Data.define(:runtime_init_js_path, :runtime_main_js_path) do
-      def initialize(runtime_init_js_path:, runtime_main_js_path: nil) = super
-    end
+  RuntimeEnvironment = Data.define(:runtime_init_js_path)
 
-  def test_a_page_that_loads_the_runtime_preloads_its_main_chunk
-    app = Mayu::Server::App.allocate
-    app.instance_variable_set(
-      :@environment,
-      RuntimeEnvironment.new(
-        runtime_init_js_path: "/.mayu/runtime/init-abc123.js",
-        runtime_main_js_path: "/.mayu/runtime/main-def456.js"
-      )
-    )
-    session = Session.new(%w[page.css])
+  def test_a_page_that_loads_the_runtime_preloads_its_chunks
+    _stored, response = start_page("/page", "text/html")
 
     assert_equal(
-      "</.mayu/runtime/main-def456.js>; rel=modulepreload, " \
-        "</.mayu/assets/page.css>; rel=preload; as=style",
-      app.send(:link_header, session, runtime: true)
+      [
+        "</.mayu/runtime/main-testhash.js>; rel=modulepreload",
+        "</.mayu/runtime/registry-testhash.js>; rel=modulepreload"
+      ],
+      Array(response.headers["link"])
     )
-    refute_includes(app.send(:link_header, session), "modulepreload")
+  end
+
+  def test_a_page_without_the_runtime_has_no_link_header
+    _stored, response = start_page("/page", "text/html", version: "HTTP/1.1")
+
+    assert_nil(response.headers["link"])
   end
 
   def script_response(path, headers: {"accept-encoding" => %w[gzip br]})
@@ -553,21 +548,6 @@ class Mayu::Server::AppTest < Minitest::Test
 
     headers = response.headers.to_a.to_h
     assert_includes(Array(headers.fetch("cache-control")), Mayu::Server::App::ASSET_CACHE_CONTROL)
-  end
-
-  def test_link_header_keeps_klenod_asset_urls_absolute
-    app = Mayu::Server::App.allocate
-    app.instance_variable_set(
-      :@environment,
-      Environment.new(nil)
-    )
-
-    header =
-      app.send(:link_header, Session.new(%w[/.mayu/assets/page.css legacy.css]))
-
-    assert_includes(header, "</.mayu/assets/page.css>; rel=preload; as=style")
-    assert_includes(header, "</.mayu/assets/legacy.css>; rel=preload; as=style")
-    refute_includes(header, "/.mayu/assets//.mayu/assets/")
   end
 
   def test_transfer_admission_is_rechecked_after_reading_the_request_body
@@ -761,7 +741,7 @@ class Mayu::Server::AppTest < Minitest::Test
     app.send(:handle_provider_route, Request.new(method, path, headers, ""))
   end
 
-  def start_page(path, accept, route_status: 200, match: Match.new(Page, nil, {}))
+  def start_page(path, accept, route_status: 200, match: Match.new(Page, nil, {}), version: "HTTP/2")
     router = Module.new
     router.define_singleton_method(:match) do |match_path|
       match if match_path == "/page"
@@ -788,8 +768,8 @@ class Mayu::Server::AppTest < Minitest::Test
     app.instance_variable_set(:@sessions, sessions)
     app.instance_variable_set(:@cookies, cookies)
 
-    session = PageSession.new("page-session", [], route_status)
-    request = PageRequest.new("GET", path, {"accept" => accept}, "", "HTTP/2")
+    session = PageSession.new("page-session", route_status)
+    request = PageRequest.new("GET", path, {"accept" => accept}, "", version)
     response = Mayu::Session.stub(:new, ->(**) { session }) { app.dispatch(request) }
 
     [stored, response]

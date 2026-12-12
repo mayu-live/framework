@@ -463,7 +463,7 @@ module Mayu
           vary: "Accept",
           "x-mayu-session-id": session.id,
           **@cookies.set_token_cookie_header(session),
-          link: link_header(session, runtime: request.version == "HTTP/2")
+          **page_link_header(request)
         )
         preparation.headers.each { |name, value| result.headers.add(name.to_s, value) }
         result
@@ -487,31 +487,16 @@ module Mayu
         result
       end
 
-      # `runtime` is whether the page loads the runtime. Its initializer
-      # imports the rest, which the browser would only learn once it has
-      # run it. Named here, the two are fetched side by side.
-      def link_header(session, runtime: false)
-        [
-          *(
-            if runtime
-              ["<%s>; rel=modulepreload" % @environment.runtime_main_js_path]
-            end
-          ),
-          *session.styles.map do
-            "<%s>; rel=preload; as=style" %
-              escape_link_header_path(asset_url(it))
-          end
-        ].join(", ")
-      end
+      # Names the modules the runtime loads after its initializer. The
+      # browser would otherwise learn of each only once the one before it has
+      # run. They are all named here because Chrome ignores a modulepreload in
+      # the response for a script. What the HTML names itself, such as the
+      # page's stylesheets, gains nothing from it. Only a page served over
+      # HTTP/2 loads the runtime.
+      def page_link_header(request)
+        return {} unless request.version == "HTTP/2"
 
-      def asset_url(path)
-        return path if path.start_with?("/", "http://", "https://")
-
-        "/.mayu/assets/#{path}"
-      end
-
-      def escape_link_header_path(path)
-        path.gsub("<", "%3C").gsub(">", "%3E")
+        {link: @environment.runtime_preload_paths.map { "<#{it}>; rel=modulepreload" }.join(", ")}
       end
 
       def handle_session_transfer(request, session_id)
