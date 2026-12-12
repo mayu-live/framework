@@ -1,10 +1,10 @@
 :ruby
   Heading = import("/components/Layout/Heading")
   HighlightedCodeBlock = import("/components/UI/HighlightedCodeBlock")
-  Select = import("/components/Form/Select")
   Locales = import("/lib/Locales")
   BikeCard = import("./BikeCard")
   Cart = import("./Cart")
+  LanguageSelect = import("./LanguageSelect")
 
   # The files behind BikeCard::Translations, by locale.
   SOURCES = Dir[File.join(__dir__, "BikeCard.intl.*.toml")].to_h do |path|
@@ -43,9 +43,7 @@
     A component's translations live in TOML files next to it, one for each
     language or region. Pick a language to see both components below change.
 
-  %Select(label="Language" onchange=handle_set_locale value=@locale){aria: { label: "Language" }}
-    = Locales.map do |locale, name|
-      %option[locale](value=locale lang=locale)= name
+  %LanguageSelect(value=@locale onchange=handle_set_locale)
 
   .example(lang=@locale)
     = H.context(locale: @locale) do
@@ -64,7 +62,7 @@
     English fills in whatever is missing. These are the files that
     %code<> BikeCard.haml
     uses for
-    %strong<= Locales.fetch(@locale)
+    %strong<= Locales.fetch(@locale).values_at(:language, :country).join(", ")
     \:
 
   .sources

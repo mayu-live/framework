@@ -1,7 +1,8 @@
 Page = import("./+page.haml")
 
 def choose(screen, locale)
-  screen.fire_event(:change, screen.get_by_css("select"), currentTarget: {value: locale})
+  radio = screen.get_by_css("input[value='#{locale}']")
+  screen.fire_event(:change, radio, currentTarget: {value: locale})
 end
 
 def test_regional_files_override_their_language
@@ -23,6 +24,15 @@ def test_regional_files_override_their_language
   assert(screen.get_by_text("Llantas"))
   assert(screen.get_by_text("BikeCard.intl.es-MX.toml"))
   assert(screen.get_by_text("BikeCard.intl.es.toml"))
+end
+
+def test_each_locale_shows_its_flag_language_and_country
+  screen = render(Page)
+
+  assert_equal(5, screen.get_all_by_css("label img").size)
+  assert(screen.get_by_text("United Kingdom"))
+  assert(screen.get_by_text("México"))
+  assert(screen.get_by_text("Sverige"))
 end
 
 def test_the_cart_keeps_its_count_when_the_language_changes
