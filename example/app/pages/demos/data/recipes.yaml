@@ -1,0 +1,20 @@
+# The anchor names a set of values to reuse.
+defaults: &defaults
+  servings: 4
+  vegetarian: true
+
+pancakes:
+  <<: *defaults
+  ingredients:
+    - flour
+    - milk
+    - eggs
+  # A literal block keeps its line breaks.
+  method: |
+    Whisk everything together.
+    Fry until golden.
+
+tomato_soup:
+  <<: *defaults
+  servings: 2
+  ingredients: [tomatoes, onion, basil]

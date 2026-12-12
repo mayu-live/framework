@@ -1,0 +1,17 @@
+# Dates become Ruby Date objects.
+name = "Mayu Summer Festival"
+starts_on = 2027-06-18
+tickets = 1_500
+
+[venue]
+name = "The Old Boathouse"
+outdoors = true
+
+# Each [[stages]] table adds an item to an array.
+[[stages]]
+name = "Main stage"
+acts = ["The Patch Set", "Virtual Dom"]
+
+[[stages]]
+name = "Lakeside"
+acts = ["Slow Stream"]

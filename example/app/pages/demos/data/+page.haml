@@ -1,0 +1,100 @@
+:ruby
+  require "pp"
+  Heading = import("/components/Layout/Heading")
+  HighlightedCodeBlock = import("/components/UI/HighlightedCodeBlock")
+  RubyLiteral = import("./RubyLiteral")
+
+  Poem = import("./poem.txt")
+  Squad = import("./squad.json")
+  Festival = import("./festival.toml")
+  Recipes = import("./recipes.yaml")
+
+  EXAMPLES = [
+    {
+      title: "Text",
+      name: "Poem",
+      value: Poem,
+      filename: "poem.txt",
+      language: "txt",
+      description: "A text file becomes a string, exactly as it was written."
+    },
+    {
+      title: "JSON",
+      name: "Squad",
+      value: Squad,
+      filename: "squad.json",
+      language: "json",
+      parser: "JSON.parse(source)",
+      description: "Objects become hashes with string keys. All values are frozen."
+    },
+    {
+      title: "TOML",
+      name: "Festival",
+      value: Festival,
+      filename: "festival.toml",
+      language: "toml",
+      parser: "TomlRB.parse(source)",
+      description: "Tables become nested hashes. Local dates become Date objects, and local times become Time objects in UTC."
+    },
+    {
+      title: "YAML",
+      name: "Recipes",
+      value: Recipes,
+      filename: "recipes.yaml",
+      language: "yaml",
+      parser: "YAML.safe_load(source, permitted_classes: [Date, Time, Symbol], aliases: true)",
+      description: "Anchors and aliases are resolved, so shared values can be written once. Dates, times and symbols are allowed, but other Ruby objects are not."
+    }
+  ].map do |example|
+    example.merge(
+      source: File.read(File.join(__dir__, example[:filename])),
+      # pretty_inspect puts each line of a long string on its own line.
+      literal: example[:value].is_a?(String) ? example[:value].pretty_inspect : RubyLiteral.format(example[:value])
+    )
+  end.freeze
+
+%head
+  %title Importing data
+
+%article
+  %Heading(level=2) Importing data
+
+  %p
+    Mayu supports importing the following data formats:
+    - EXAMPLES.map.with_index do |example, i|
+      = unless i.zero?
+        = ","
+      %code<
+        %a(href="##{example[:language]}")= example[:language]
+
+  %p Data files are parsed when the app is built, and hot-reloaded in development mode.
+
+  %p The content of an imported data file is frozen.
+
+  = EXAMPLES.map do |example|
+    %section[example[:filename]]
+      %Heading(level=3 id=example[:language])= example[:title]
+      %p= example[:description]
+      = if example[:parser]
+        %p
+          Parsed with
+          %code<= example[:parser]
+      %HighlightedCodeBlock(language="ruby")
+        = "#{example[:name]} = import(\"./#{example[:filename]}\")"
+      .comparison
+        %HighlightedCodeBlock(language=example[:language] filename=example[:filename])
+          = example[:source]
+        %HighlightedCodeBlock(language="ruby" filename=example[:name])
+          = example[:literal]
+
+:css
+  section {
+    margin-block: 2rem;
+  }
+
+  .comparison {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+    gap: 1rem;
+    margin-top: 1rem;
+  }

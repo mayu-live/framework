@@ -1,0 +1,4 @@
+A file sat quietly on disk,
+importing it was little risk.
+No parser came to change a word,
+so every line break is preserved.
