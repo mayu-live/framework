@@ -26,4 +26,13 @@ class Mayu::RouteTest < Minitest::Test
     assert_equal({"format" => "json", "locale" => "en"}, wrapped.query)
     assert_equal("json", wrapped.query.fetch(:format))
   end
+
+  def test_wraps_a_request_with_unescaped_brackets_in_its_path
+    request = FakeRequest.new("GET", "/api/books/[42]?filter[a]=1", {}, nil)
+
+    wrapped = Mayu::Route::Request.from_async(request, params: {id: "[42]"})
+
+    assert_equal("/api/books/%5B42%5D", wrapped.path)
+    assert_equal({"filter[a]" => "1"}, wrapped.query)
+  end
 end

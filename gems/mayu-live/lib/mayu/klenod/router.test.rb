@@ -312,6 +312,25 @@ class Mayu::Klenod::RouterTest < Minitest::Test
     end
   end
 
+  def test_accepts_characters_browsers_leave_unescaped_in_paths
+    Dir.mktmpdir("mayu-klenod-router-unescaped") do |root|
+      pages = File.join(root, "app", "pages")
+      FileUtils.mkdir_p(File.join(pages, "files", "[...path]"))
+      File.write(File.join(root, "app", "root.haml"), "%slot\n")
+      File.write(File.join(pages, "files", "[...path]", "+page.haml"), "%p File\n")
+
+      provider = Mayu::Build::Configuration.new(root:).development_provider
+      router = Mayu::Klenod::Router.new(provider)
+
+      assert_equal({path: ["[id]", "a|b^c"]}, router.match("/files/[id]/a|b^c").params)
+      assert_equal({path: ["[id]"]}, router.match("/files/%5Bid%5D").params)
+
+      page = router.resolve("/files/[id]?filter[a]=1").descriptor.children.descriptors.fetch(0)
+      assert_equal("/files/%5Bid%5D", page.props[:path])
+      assert_equal({"filter[a]" => "1"}, page.props[:query])
+    end
+  end
+
   def test_malformed_paths_raise
     Dir.mktmpdir("mayu-klenod-router-malformed") do |root|
       pages = File.join(root, "app", "pages")

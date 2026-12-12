@@ -2,6 +2,7 @@
 
 require "uri"
 require_relative "../query_params"
+require_relative "../request_uri"
 
 module Mayu
   module Klenod
@@ -102,7 +103,7 @@ module Mayu
       private
 
       def parse(path)
-        URI.parse(path)
+        RequestURI.parse(path)
       rescue URI::InvalidURIError => e
         raise MalformedPathError, e.message
       end

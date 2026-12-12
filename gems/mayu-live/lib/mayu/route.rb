@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
-require "uri"
 require_relative "query_params"
+require_relative "request_uri"
 
 module Mayu
   # Base class for Klenod `+route.rb` handlers. It is intentionally small: the
@@ -21,7 +21,7 @@ module Mayu
     Request =
       Data.define(:method, :path, :headers, :body, :params, :query) do
         def self.from_async(request, params: {})
-          uri = URI.parse(request.path)
+          uri = RequestURI.parse(request.path)
           query = QueryParams.parse(uri.query).freeze
 
           new(
