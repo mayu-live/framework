@@ -1,0 +1,47 @@
+:ruby
+  # A label and one button for each option, where the chosen one is pressed.
+
+%div(class=$class role="group" aria-label=$label)
+  %span(aria-hidden="true")= $label
+  = $options.map do |value|
+    %button[value](type="button" value=value onclick=$onclick){aria: { pressed: (value == $value).to_s }}= value
+
+:css
+  div {
+    display: flex;
+    align-items: center;
+    white-space: nowrap;
+  }
+
+  span {
+    margin-right: 0.35em;
+  }
+
+  button {
+    min-width: 1.6em;
+    height: 1.6em;
+    padding: 0 0.3em;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--blue);
+    font: inherit;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    transition: background 150ms;
+
+    &:hover {
+      background: var(--blue-bright);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--blue);
+      outline-offset: 1px;
+    }
+
+    &[aria-pressed="true"] {
+      background: var(--blue);
+      color: white;
+      font-weight: bold;
+    }
+  }

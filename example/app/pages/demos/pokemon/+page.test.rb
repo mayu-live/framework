@@ -66,7 +66,7 @@ def test_changing_the_page_size_keeps_the_first_pokemon_on_the_page
     changes = nil
     page.define_singleton_method(:navigate_with) { |**given| changes = given }
     page.load
-    page.handle_set_per_page({target: {value: new_per_page.to_s}})
+    page.handle_set_per_page({currentTarget: {value: new_per_page.to_s}})
     changes
   }
 
@@ -75,4 +75,20 @@ def test_changing_the_page_size_keeps_the_first_pokemon_on_the_page
   assert_equal({per_page: 24, page: 3}, change.call(2, 48, 24))
   # Page 2 of 24 starts with number 25, in the middle of page 1 of 48.
   assert_equal({per_page: 48, page: 1}, change.call(2, 24, 48))
+end
+
+def test_per_row_comes_from_the_url
+  assert_equal(6, page_with_pokedex.first.per_row)
+  assert_equal(4, page_with_pokedex(per_row: "4").first.per_row)
+  assert_equal(6, page_with_pokedex(per_row: "100").first.per_row)
+end
+
+def test_changing_per_row_stays_on_the_page
+  page, _urls = page_with_pokedex(page: "2")
+  changes = nil
+  page.define_singleton_method(:navigate_with) { |**given| changes = given }
+  page.load
+  page.handle_set_per_row({currentTarget: {value: "4"}})
+
+  assert_equal({per_row: 4, page: 2}, changes)
 end

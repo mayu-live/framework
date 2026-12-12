@@ -1,5 +1,7 @@
 :ruby
+  Choice = import("./Choice")
   Icon = import("/components/UI/Icon/Icon")
+  PagePicker = import("./PagePicker.tsx")
 
   # Page numbers to show, with :gap where pages are left out. The first and
   # last page are always included, and a gap never hides a single page. The
@@ -36,46 +38,59 @@
   last_index = [$page * $per_page, $total].min
 
 %nav(aria-label="Pagination")
-  .bar
+  %ul.pages
+    %li
+      = if $page > 1
+        %a.step{href: href($page - 1), rel: "prev"}
+          %Icon(name="chevron-left")
+          %span.label Previous
+      = else
+        %span.step(aria-disabled="true")
+          %Icon(name="chevron-left")
+          %span.label Previous
+
+    = items.each_with_index.map do |item, index|
+      = if item == :gap
+        %li.gap["gap-#{index}"]
+          %button.more(type="button" popovertarget=$id title="Choose a page" aria-label="Choose a page") …
+      = else
+        %li[item]
+          %a.page{
+            href: href(item),
+            aria: { current: $page == item && "page" }
+          }= item
+
+    %li
+      = if $page < $total_pages
+        %a.step{href: href($page + 1), rel: "next"}
+          %span.label Next
+          %Icon(name="chevron-right")
+      = else
+        %span.step(aria-disabled="true")
+          %span.label Next
+          %Icon(name="chevron-right")
+
+  .info
     %p.summary
       = if $total.zero?
         Nothing to show
       = else
-        Showing #{first_index}–#{last_index} of #{$total}
+        %span.showing= "Showing "
+        = "#{first_index}–#{last_index} of #{$total}"
+    %Choice.per-row(label="Per row" onclick=$on_change_per_row){options: $per_row_options, value: $per_row}
+    %Choice(label="Per page" onclick=$on_change_per_page){options: $per_page_options, value: $per_page}
 
-    %ul.pages
-      %li
-        = if $page > 1
-          %a.step{href: href($page - 1), rel: "prev"}
-            %Icon(name="chevron-left")
-            %span.label Previous
-        = else
-          %span.step(aria-disabled="true")
-            %Icon(name="chevron-left")
-            %span.label Previous
-
-      = items.each_with_index.map do |item, index|
-        = if item == :gap
-          %li.gap["gap-#{index}"] …
-        = else
-          %li[item]
-            %a.page{
-              href: href(item),
-              aria: { current: $page == item && "page" }
-            }= item
-
-      %li
-        = if $page < $total_pages
-          %a.step{href: href($page + 1), rel: "next"}
-            %span.label Next
-            %Icon(name="chevron-right")
-        = else
-          %span.step(aria-disabled="true")
-            %span.label Next
-            %Icon(name="chevron-right")
-
-    %label.per-page
-      Per page
-      %select(value=$per_page onchange=$on_change_per_page)
-        = $per_page_options.map do |value|
-          %option[value](value=value)= value
+  = if items.include?(:gap)
+    %PagePicker.picker(id=$id popover="auto" role="dialog" aria-label="Choose a page")
+      %form(method="get")
+        = { **$link_params, per_page: $per_page }.compact.map do |name, value|
+          %input[name](type="hidden" name=name value=value)
+        %input.number(type="number" inputmode="numeric" name="page" min=1 max=$total_pages value=$page required autofocus aria-label="Page number")
+      %ol
+        = (1..$total_pages).map do |number|
+          %li[number]
+            %a{
+              href: href(number),
+              data: { page: number },
+              aria: { current: $page == number && "page" }
+            }= number

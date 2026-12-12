@@ -6,6 +6,8 @@
   PokemonImages = import("/lib/PokemonImages")
 
   PER_PAGE_OPTIONS = [24, 48, 96]
+  PER_ROW_OPTIONS = [4, 6]
+  DEFAULT_PER_ROW = 6
   API_URL = "https://pokeapi.co/api/v2/pokemon"
 
   def initialize
@@ -94,15 +96,26 @@
   end
 
   def handle_set_per_page(e)
-    e => { target: { value: } }
+    e => { currentTarget: { value: } }
     per_page = value.to_i
     # Go to the page that has the first Pokémon on screen.
     first_index = (@shown[:page] - 1) * @shown[:per_page]
     navigate_with(per_page:, page: first_index / per_page + 1)
   end
 
+  def handle_set_per_row(e)
+    e => { currentTarget: { value: } }
+    navigate_with(per_row: value.to_i, page: @shown[:page])
+  end
+
+  # This only changes the layout, so it isn't part of the request.
+  def per_row
+    value = $query[:per_row].to_i
+    PER_ROW_OPTIONS.include?(value) ? value : DEFAULT_PER_ROW
+  end
+
   def navigate_with(**changes)
-    params = { q: $query[:q], per_page: $query[:per_page], **changes }
+    params = { q: $query[:q], per_page: $query[:per_page], per_row: $query[:per_row], **changes }
     params = params.reject { |_key, value| value.to_s.empty? }
     browser.navigate("?#{URI.encode_www_form(params)}", replace: true)
   end
@@ -122,10 +135,14 @@
     flex: 1 1 16em;
   }
 
+  /* As many columns as chosen, or fewer when they would get too narrow. */
   .grid {
+    --gap: 1em;
+    --column: calc((100% - (var(--per-row) - 1) * var(--gap)) / var(--per-row));
+
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(8.5em, 1fr));
-    gap: 1em;
+    grid-template-columns: repeat(auto-fill, minmax(max(7.5em, var(--column)), 1fr));
+    gap: var(--gap);
     list-style-type: none;
     margin: 0;
     padding: 0;
@@ -148,8 +165,7 @@
   }
 
   .pokemon img {
-    width: 100%;
-    max-width: 8em;
+    width: 88%;
     height: auto;
     aspect-ratio: 1;
     margin-bottom: 0.5em;
@@ -200,9 +216,11 @@
     page:,
     per_page:,
     per_page_options: PER_PAGE_OPTIONS,
+    per_row:,
+    per_row_options: PER_ROW_OPTIONS,
     total:,
     total_pages: total_pages(total, per_page),
-    link_params: { q: q.empty? ? nil : q },
+    link_params: { q: q.empty? ? nil : q, per_row: $query[:per_row] && per_row },
     window_size: 5,
   }
 
@@ -211,12 +229,12 @@
     .search
       %Input(label="Search by name or number" type="search" autocomplete="off" value=@initial_search oninput=handle_search)
 
-  %Pagination(on_change_per_page=handle_set_per_page){**pagination}
+  %Pagination(id="pages-top" on_change_per_page=handle_set_per_page on_change_per_row=handle_set_per_row){**pagination}
 
   = if pokemon.empty?
     %p.empty No Pokémon match “#{q}”.
   = else
-    %ul.grid
+    %ul.grid{style: { __per_row: per_row }}
       = pokemon.map do |entry|
         - entry => { id:, name: }
         %li[id]
@@ -225,4 +243,4 @@
             %span.id= "##{id.to_s.rjust(4, "0")}"
             %span.name= display_name(name)
 
-  %Pagination(on_change_per_page=handle_set_per_page){**pagination}
+  %Pagination(id="pages-bottom" on_change_per_page=handle_set_per_page on_change_per_row=handle_set_per_row){**pagination}
