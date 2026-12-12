@@ -15,6 +15,11 @@
     end
   end
 
+  # File names contain characters such as `[` that a URL has to escape.
+  def href
+    File.join("/demos/tree", *$path.split("/").map { URI.encode_uri_component(it) })
+  end
+
   def selected? = @@selected_path == $path
 
   def should_update?(next_props) = $* != next_props
@@ -29,5 +34,5 @@
   }
 
 %Name(icon=icon){class: selected? && :selected}
-  %Link{href: File.join("/demos/tree", $path), aria_current: selected? && "page"}
+  %Link{href:, aria_current: selected? && "page"}
     = File.basename($path)
