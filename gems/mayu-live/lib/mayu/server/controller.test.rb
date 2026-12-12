@@ -62,7 +62,7 @@ class Mayu::Server::ControllerTest < Minitest::Test
           session_id = page.headers["x-mayu-session-id"]
           cookie = page.headers["set-cookie"].to_s.split(";").first
           page.read
-          stream = client.get("/.mayu/session/#{session_id}", {"cookie" => cookie, "mayu-protocol" => "2", "sec-fetch-site" => "same-origin"})
+          stream = client.get("/.mayu/session/#{session_id}", {"cookie" => cookie, "mayu-protocol" => "3", "sec-fetch-site" => "same-origin"})
           assert_equal(200, stream.status)
           streams[pid] = stream
         end
@@ -209,7 +209,7 @@ class Mayu::Server::ControllerTest < Minitest::Test
         cookie = page.headers["set-cookie"].to_s.split(";").first
         page.read
         stalled_client = new_client(window: 0)
-        response = stalled_client.get("/.mayu/session/#{id}", {"cookie" => cookie, "mayu-protocol" => "2", "sec-fetch-site" => "same-origin"})
+        response = stalled_client.get("/.mayu/session/#{id}", {"cookie" => cookie, "mayu-protocol" => "3", "sec-fetch-site" => "same-origin"})
         assert_equal(200, response.status)
         Process.kill(:TERM, @pid)
         assert_parent_exits(timeout: 2)
@@ -242,7 +242,7 @@ class Mayu::Server::ControllerTest < Minitest::Test
         id = page.headers["x-mayu-session-id"]
         cookie = page.headers["set-cookie"].to_s.split(";").first
         page.read
-        response = client.get("/.mayu/session/#{id}", {"cookie" => cookie, "mayu-protocol" => "2", "sec-fetch-site" => "same-origin"})
+        response = client.get("/.mayu/session/#{id}", {"cookie" => cookie, "mayu-protocol" => "3", "sec-fetch-site" => "same-origin"})
         Process.kill(:INT, @pid)
         patches = decode(response.read)
         assert_equal(["TransferFailed"], patches.last)
@@ -271,13 +271,13 @@ class Mayu::Server::ControllerTest < Minitest::Test
           headers = {
             **forwarded,
             "x-forwarded-host" => other,
-            "origin" => "https://#{other}", "cookie" => cookie, "mayu-protocol" => "2"
+            "origin" => "https://#{other}", "cookie" => cookie, "mayu-protocol" => "3"
           }
           rejection = client.get("/.mayu/session/#{id}", headers)
           assert_equal 403, rejection.status
           assert_equal "REQUEST_ORIGIN_REJECTED", JSON.parse(rejection.read).fetch("code")
 
-          stream = client.get("/.mayu/session/#{id}", {**forwarded, "origin" => "https://#{host}", "cookie" => cookie, "mayu-protocol" => "2"})
+          stream = client.get("/.mayu/session/#{id}", {**forwarded, "origin" => "https://#{host}", "cookie" => cookie, "mayu-protocol" => "3"})
           streams << stream
           assert_equal 200, stream.status
         end

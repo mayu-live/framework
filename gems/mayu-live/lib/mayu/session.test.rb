@@ -603,6 +603,25 @@ class Mayu::SessionTest < Minitest::Test
     end.wait
   end
 
+  def test_a_reply_event_parses_and_is_passed_to_the_engine
+    events = Mayu::Session::Events
+    event = events.parse(["Reply", 5, 3, nil, "abc", true])
+    assert_equal(events::ReplyEvent["abc", true, 5], event)
+    assert_equal(false, events.parse(["Reply", 5, nil, nil, "abc", false]).value)
+    assert_raises(events::InvalidEventError) { events.parse(["Reply", 5, 3, nil, "", true]) }
+    assert_raises(events::InvalidEventError) { events.parse(["Reply", 5, 3, nil, "abc", {}]) }
+
+    session = missing_page_session
+    fake_engine = FakeEngine.new
+    replies = []
+    fake_engine.define_singleton_method(:browser_reply) { |id, value| replies << [id, value] }
+    session.instance_variable_set(:@engine, fake_engine)
+
+    session.send(:handle_event, event)
+
+    assert_equal([["abc", true]], replies)
+  end
+
   def test_a_resync_event_parses_and_asks_the_engine_for_the_page
     event = Mayu::Session::Events.parse(["Resync", 5, 3, nil, "Node not found: v9"])
     assert_equal(Mayu::Session::Events::ResyncEvent["Node not found: v9", 5], event)

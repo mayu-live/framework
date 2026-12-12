@@ -91,12 +91,29 @@ module Mayu
       # {node:, method:, args:}. The page has no DOM to call them on.
       attr_reader :element_calls
 
+      # What `browser.alert`, `browser.confirm` and `browser.prompt` showed,
+      # in order, as {type:, message:}, with the {default:} of a prompt. The
+      # page has no user to show them to.
+      attr_reader :dialogs
+
+      # What every `browser.confirm` is answered with. A test sets it before
+      # the event whose handler asks. False, as if the user cancelled, unless
+      # it is set.
+      attr_accessor :confirm_answer
+
+      # What every `browser.prompt` is answered with: a String, or nil as if
+      # the user cancelled, which it is unless a test sets it.
+      attr_accessor :prompt_answer
+
       def initialize(engine, settle_timeout: DEFAULT_SETTLE_TIMEOUT)
         @engine = engine
         @settle_timeout = settle_timeout
         @nodes = {}
         @listener_bindings = {}
         @element_calls = []
+        @dialogs = []
+        @confirm_answer = false
+        @prompt_answer = nil
         # Errors raised in component tasks and event handlers, raised again
         # by #settle so the test fails where they happened.
         @component_errors = []
@@ -332,6 +349,14 @@ module Mayu
           remove_node(id)
         in Mayu::Runtime::Commands::ElementCall[id:, method:, args:]
           @element_calls << {node: @nodes[id], method:, args:}
+        in Mayu::Runtime::Commands::BrowserAction[name: "alert", args: [message]]
+          @dialogs << {type: :alert, message:}
+        in Mayu::Runtime::Commands::BrowserAction[name: "confirm", args: [id, message]]
+          @dialogs << {type: :confirm, message:}
+          @engine.browser_reply(id, @confirm_answer)
+        in Mayu::Runtime::Commands::BrowserAction[name: "prompt", args: [id, message, default]]
+          @dialogs << {type: :prompt, message:, default:}
+          @engine.browser_reply(id, @prompt_answer)
         else
           nil
         end

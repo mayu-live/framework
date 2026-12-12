@@ -75,6 +75,14 @@ module Mayu
           end
         end
 
+      # The browser's answer to a request, such as `browser.confirm`.
+      ReplyEvent =
+        Data.define(:id, :value, :ping, :client_command_apply_metrics) do
+          def self.[](id, value, ping, metrics = nil)
+            new(id, value, ping, metrics)
+          end
+        end
+
       def self.parse(message)
         case message
         in ["Callback", Numeric => ping, nil | Integer, telemetry, String => id, Hash => event] unless id.empty?
@@ -91,6 +99,8 @@ module Mayu
           InspectEvent[id, query, ping, parse_telemetry(telemetry)]
         in ["Resync", Numeric => ping, nil | Integer, telemetry, String => reason]
           ResyncEvent[reason, ping, parse_telemetry(telemetry)]
+        in ["Reply", Numeric => ping, nil | Integer, telemetry, String => id, true | false | nil | String | Numeric => value] unless id.empty?
+          ReplyEvent[id, value, ping, parse_telemetry(telemetry)]
         else
           raise InvalidEventError, "Invalid event message: #{message.inspect}"
         end
@@ -604,6 +614,8 @@ module Mayu
         @engine.resync
       in Events::VisibilityEvent[hidden:]
         @engine.update_interval = hidden ? HIDDEN_UPDATE_INTERVAL_SECONDS : nil
+      in Events::ReplyEvent[id:, value:]
+        @engine.browser_reply(id, value)
       in Events::CallbackEvent[id:, payload:, settle_id:]
         @engine.callback(id, payload, settle_id:, execution_guard: lambda do |final_payload|
           authorize_work(event.with(payload: final_payload))

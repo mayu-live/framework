@@ -45,7 +45,7 @@ features/
   heartbeat.ts           pings, Pong, tab visibility
   inspect.ts             devtools queries (loaded with the devtools)
   resync.ts              asks for the page when a command can't be applied
-  browser-actions.ts     `browser.navigate`, `browser.alert`
+  browser-actions.ts     `browser.navigate`, `browser.alert`, `browser.confirm`, `browser.prompt`
   serialize-event.ts     what the server sees of an event
   settled.ts, throttle.ts
 ui/
@@ -133,6 +133,10 @@ registry instead, with the same code.
   shadow root of `<mayu-ping>`, which passes its attributes on to them.
 - `<mayu-exception>` is the error overlay. `ui/render-error.ts` gives it an
   `ErrorReport` and adds it to the root of `<mayu-ui>`.
+- `<mayu-alert>` is the dialog `browser.alert`, `browser.confirm` and
+  `browser.prompt` show, in place of the browser's own, which would stop the
+  page and its connection. It is loaded with the first alert and added to the
+  root of `<mayu-ui>`.
 - A resync morphs the document but skips `<mayu-ui>`, so these elements stay.
 
 Each element is two files in `ui/custom-elements/`: `name.html` holds the
@@ -235,8 +239,8 @@ bundle. `@msgpack/msgpack` remains a dev dependency: `msgpack.test.ts`
 compares the two on random values, and decodes bytes packed by Ruby.
 
 `npm run size` builds and prints every chunk, and fails when the eager chunks
-outgrow the budget in `scripts/check-size.js`. Lower the budget when a change
-shrinks them.
+outgrow the budget in `scripts/check-size.js`. The budget has room under it,
+so it fails on real growth and not on a few bytes.
 
 ## The protocol, defined once
 

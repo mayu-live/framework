@@ -84,7 +84,7 @@ export default async function init(sessionId: string, early?: EarlyStream) {
       ...navigation.handlers,
       ...connection.handlers,
       ...errorOverlayHandlers,
-      BrowserAction: createBrowserActionHandler(navigation),
+      BrowserAction: createBrowserActionHandler(navigation, outbox),
       InspectResult: (id, result) => inspect?.resolve(id, result),
     },
     {

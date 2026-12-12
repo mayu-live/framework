@@ -62,6 +62,7 @@ const EVENT_NAMES: Record<ClientEvent[0], true> = {
   Visibility: true,
   Inspect: true,
   Resync: true,
+  Reply: true,
 };
 
 // Raised by the client itself, when a TransferFailed command arrives.

@@ -647,7 +647,7 @@ class Mayu::Server::AppTest < Minitest::Test
     app.instance_variable_set(:@environment, environment)
     app.define_singleton_method(:request_origin_allowed?) { |_request| true }
 
-    [{"mayu-protocol" => ["1"]}, {}].each do |headers|
+    [{"mayu-protocol" => ["2"]}, {}].each do |headers|
       %w[GET POST PATCH].each do |method|
         response = app.call(session_request(method, headers))
 
