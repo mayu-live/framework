@@ -1,0 +1,82 @@
+:ruby
+  AppFiles = import("/lib/AppFiles")
+  HighlightedCodeBlock = import("/components/UI/HighlightedCodeBlock")
+  Icon = import("/components/UI/Icon/Icon")
+
+  def count(number, word) = "#{number} #{word}#{"s" unless number == 1}"
+
+  def size(path)
+    bytes = File.size(AppFiles.absolute(path))
+    (bytes < 1000) ? count(bytes, "byte") : format("%.1f kB", bytes / 1000.0)
+  end
+
+  def kind(path)
+    return "Folder" if AppFiles.directory?(path)
+
+    extname = File.extname(path).delete_prefix(".")
+    extname.empty? ? "File" : "#{extname.upcase} file"
+  end
+
+- source = $source
+- details = {"Kind" => kind($path), "Where" => File.dirname($path)}
+- details["Items"] = AppFiles.entries($path).values.sum(&:size).to_s if AppFiles.directory?($path)
+- details["Size"] = size($path) if AppFiles.file?($path)
+- details["Lines"] = source.lines.size.to_s if source
+
+%article
+  %header
+    %Icon.icon{name: AppFiles.icon($path), color: AppFiles.directory?($path) ? "var(--blue)" : nil}
+    %h3= File.basename($path)
+  %dl
+    = details.map do |name, value|
+      %div[name]
+        %dt= name
+        %dd= value
+  = if source
+    .source
+      %HighlightedCodeBlock(language=$language)= source
+  = if AppFiles.file?($path) && !source
+    %p.muted There is no preview for this kind of file.
+
+:css
+  header {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+  }
+
+  .icon {
+    flex: none;
+    font-size: 1.75rem;
+  }
+
+  h3 {
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  dl {
+    margin: 1rem 0;
+    font-size: .875rem;
+  }
+
+  dl div {
+    display: grid;
+    grid-template-columns: 4rem 1fr;
+    gap: .5rem;
+  }
+
+  .source {
+    font-size: .875rem;
+  }
+
+  dt,
+  .muted {
+    color: var(--text-muted);
+  }
+
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }

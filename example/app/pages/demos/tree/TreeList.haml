@@ -1,0 +1,18 @@
+:ruby
+  # A list of TreeItems, connected by lines to the directory above it.
+
+%ul
+  %slot
+
+:css
+  /* The lines start under the middle of the directory's icon. */
+  ul {
+    --row-height: 1.8em;
+    /* Opaque, so the lines don't get brighter where they overlap. */
+    --line: 1px solid color-mix(in oklab, var(--text) 24%, var(--surface-sunken));
+
+    list-style-type: none;
+    margin: 0 0 0 .5em;
+    padding: 0;
+    line-height: var(--row-height);
+  }

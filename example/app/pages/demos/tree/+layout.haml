@@ -1,34 +1,54 @@
 :ruby
+  AppFiles = import("/lib/AppFiles")
   Heading = import("/components/Layout/Heading")
-  Directory = import("./Directory")
+  Icon = import("/components/UI/Icon/Icon")
+  Tree = import("./Tree")
+  Columns = import("./Columns")
 
   BASE_PATH = "/demos/tree/"
 
-  # The tree highlights this file and opens the directories above it.
+  # The file or directory in the URL, if it is one in the app.
   def selected_path
     return unless $path.start_with?(BASE_PATH)
 
-    URI.decode_uri_component($path.delete_prefix(BASE_PATH))
+    path = AppFiles.resolve(URI.decode_uri_component($path.delete_prefix(BASE_PATH)))
+    path if path && File.exist?(AppFiles.absolute(path))
   end
 
-- root = File.expand_path("../../../..", __dir__)
+- selected = selected_path
+- columns = $query[:view] == "columns"
 
 %article
   %header
-    %Heading(level=2) App tree
+    %div
+      %Heading(level=2) App tree
 
-    %p
-      This page shows the file structure of the example app.
-      %a(href="https://github.com/mayu-live/framework/tree/main/example/app")<
-  .grid
-    .column
-      .scroll.tree
-        = H.context(selected_path:) do
-          %Directory{initial_open: true, root:, path: "app"}
-    .column
-      .scroll
-        %slot
-          %p Please choose a file
+      %p
+        This page shows the file structure of the example app.
+        %a(href="https://github.com/mayu-live/framework/tree/main/example/app" target="_blank")<> View it on GitHub
+
+    %nav.views(aria-label="View")
+      %a{href: AppFiles.href(selected), aria: {current: columns ? nil : "true"}}
+        %Icon(name="folder-tree")
+        Tree
+      %a{href: AppFiles.href(selected, view: "columns"), aria: {current: columns ? "true" : nil}}
+        %Icon(name="table-columns")
+        Columns
+
+  = if columns
+    .panes
+      .pane
+        .scroll.box
+          %Columns(selected_path=selected)
+            %slot
+  = else
+    .panes.split
+      .pane
+        .scroll.box
+          %Tree(selected_path=selected)
+      .pane
+        .scroll[selected.to_s]
+          %slot
 
 :css
   article {
@@ -38,40 +58,86 @@
     min-height: 100%;
   }
 
-  .grid {
-    flex: 1;
-    display: grid;
-    gap: 1em;
-    min-height: 80svh;
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    justify-content: space-between;
+    gap: 0 1rem;
+    margin-bottom: 1rem;
   }
 
-  .tree {
-    padding: 2em;
+  header p {
+    margin-bottom: 0;
+  }
+
+  .views {
+    display: flex;
+    gap: .125rem;
+    margin-top: .75rem;
+    padding: .1875rem;
     background: var(--surface-sunken);
-    border: 2px solid var(--border);
-    border-radius: 2px;
-    list-style-type: none;
-    font-size: .8em;
-    user-select: none;
-    overflow: auto;
+    border: var(--thin-border);
+    border-radius: var(--radius);
+    font-family: var(--font-heading);
+    font-size: .875rem;
+    font-weight: 500;
   }
 
-  .column {
+  .views a:any-link {
+    display: flex;
+    align-items: center;
+    gap: .5em;
+    padding: .25rem .75rem;
+    border-radius: var(--radius-sm);
+    color: var(--text-muted);
+    text-decoration: none;
+
+    &:hover {
+      color: var(--text);
+    }
+
+    &[aria-current] {
+      background: var(--surface-raised);
+      color: var(--text);
+      box-shadow: var(--shadow);
+    }
+  }
+
+  /* The panes take the height that is left and scroll on the inside. Their
+     content is absolutely positioned, so it never makes the page taller. */
+  .panes {
+    flex: 1 0 20rem;
+    display: grid;
+    gap: 1rem;
+  }
+
+  /* Two panes on top of each other need more room. */
+  .split {
+    flex-basis: 36rem;
+  }
+
+  .pane {
     position: relative;
+    min-width: 0;
   }
 
   .scroll {
     position: absolute;
     inset: 0;
-    overflow-y: auto;
+    overflow: auto;
+    scrollbar-width: thin;
+  }
+
+  .box {
+    background: var(--surface-sunken);
+    border: var(--thin-border);
+    border-radius: var(--radius);
   }
 
   @container (width > 50em) {
-    .grid {
-      grid-template-columns: 16em auto;
-    }
-
-    .column {
-      min-height: 10em;
+    .split {
+      flex-basis: 20rem;
+      grid-template-columns: max(16em, 32%) minmax(0, 1fr);
     }
   }

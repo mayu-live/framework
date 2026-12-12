@@ -1,38 +1,21 @@
 :ruby
+  AppFiles = import("/lib/AppFiles")
   Link = import("/components/UI/Link")
   Name = import("./Name")
 
-  def icon
-    case File.extname($path)
-    in ".haml" | ".css" | ".rb"
-      "file-code"
-    in ".md"
-      "file-lines"
-    in ".png" | ".jpg" | ".jpeg" | ".svg"
-      "file-image"
-    else
-      "file"
-    end
-  end
-
-  # File names contain characters such as `[` that a URL has to escape.
-  def href
-    File.join("/demos/tree", *$path.split("/").map { URI.encode_uri_component(it) })
-  end
-
-  def selected? = @@selected_path == $path
-
   def should_update?(next_props) = $* != next_props
+
+%Name{icon: AppFiles.icon($path), color: $selected ? "var(--button-text)" : nil, class: $selected && :selected}
+  %Link{href: AppFiles.href($path), aria_current: $selected && "page"}
+    = File.basename($path)
 
 :css
   .selected {
-    margin-inline: -.25em;
-    padding-inline: .25em;
-    background: var(--accent-soft);
+    --link-color: var(--button-text);
+
+    margin-inline: -.5em;
+    padding-inline: .5em;
+    background: var(--button-background);
     border-radius: var(--radius-sm);
-    font-weight: 600;
   }
 
-%Name(icon=icon){class: selected? && :selected}
-  %Link{href:, aria_current: selected? && "page"}
-    = File.basename($path)

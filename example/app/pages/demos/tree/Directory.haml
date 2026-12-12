@@ -1,79 +1,38 @@
 :ruby
+  AppFiles = import("/lib/AppFiles")
   Name = import("./Name")
   FileEntry = import("./FileEntry")
-
-  def initialize
-    @open = $initial_open || contains_selected_path?
-    @entries = @open && load_entries
-  end
-
-  def mount
-    if @open
-      @entries = load_entries
-    end
-  end
-
-  def handle_toggle
-    @open = !@open
-    @entries ||= @open && load_entries
-  end
-
-  private
-
-  def contains_selected_path?
-    @@selected_path.to_s.start_with?("#{$path}/")
-  end
-
-  def load_entries
-    entries =
-      Dir
-        .children(File.join($root, $path))
-        .sort
-        .difference([".claude", ".DS_Store"])
-        .map { File.join($path, _1) }
-        .group_by { File.directory?(File.join($root, _1)) }
-
-    {
-      directories: entries[true] || [],
-      files: entries[false] || [],
-    }
-  end
+  TreeItem = import("./TreeItem")
+  TreeList = import("./TreeList")
 
 :ruby
-  icon = @open ? "folder-open" : "folder"
-  basename = File.basename($path)
+  open = @@open_paths.include?($path)
+  entries = open && AppFiles.entries($path)
 
 %div
-  %Name(icon=icon color="var(--blue)")
-    %button(type="button" onclick=handle_toggle)
-      = basename
+  %Name(color="var(--blue)"){icon: open ? "folder-open" : "folder"}
+    %button(type="button" value=$path onclick=@@toggle oncontextmenu=@@open_menu){aria: {expanded: open.to_s}}
+      = File.basename($path)
       \/
 
-  = if @open
-    = if @entries
-      %ul
-        = @entries[:directories]&.map do |path|
-          %li[path]
-            %Self(root=$root path=path)
-        = @entries[:files]&.map do |path|
-          %li[path]
-            %FileEntry(root=$root path=path)
+  = if entries
+    %TreeList
+      = entries[:directories].map do |path|
+        %TreeItem[path]
+          %Self(path=path)
+      = entries[:files].map do |path|
+        %TreeItem[path]
+          %FileEntry{path:, selected: path == @@selected_path}
 
 :css
-  li {
-    margin: 0;
-    padding: 0;
-  }
-
-  ul {
-    list-style-type: none;
-    margin: 0;
-    margin-left: 1em;
-    padding: 0;
-  }
-
   button {
     all: unset;
+  }
+
+  button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
   }
 
   button:hover {

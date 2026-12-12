@@ -1,0 +1,34 @@
+%li
+  %slot
+
+:css
+  li {
+    position: relative;
+    margin: 0;
+    padding: 0 0 0 1.15em;
+  }
+
+  /* From the line to the entry. */
+  li::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: .6em;
+    height: calc(var(--row-height) / 2);
+    border-bottom: var(--line);
+  }
+
+  /* Down to the next entry, past everything inside this one. */
+  li:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    border-left: var(--line);
+  }
+
+  /* The line ends in a curve at the last entry. */
+  li:last-child::before {
+    border-left: var(--line);
+    border-bottom-left-radius: 3px;
+  }

@@ -1,0 +1,93 @@
+:ruby
+  AppFiles = import("/lib/AppFiles")
+  ContextMenu = import("./ContextMenu.tsx")
+  Directory = import("./Directory")
+
+  # Which directories are open is kept here and not in each Directory, so
+  # "Expand all" can open directories that have not been rendered yet.
+  def initialize
+    @open_paths = Set[AppFiles::TOP, *AppFiles.parents($selected_path.to_s)]
+    @menu = {path: AppFiles::TOP, x: 0, y: 0}
+    @menu_ref = Ref.new
+  end
+
+  # Following a link to another file shows it in the tree.
+  def props_changed(prev_props)
+    return if prev_props[:selected_path] == $selected_path
+
+    @open_paths |= AppFiles.parents($selected_path.to_s)
+  end
+
+  def handle_toggle(event)
+    event => {currentTarget: {value: path}}
+    @open_paths = @open_paths ^ [path]
+  end
+
+  def handle_open_menu(event)
+    event => {currentTarget: {value: path}, clientX: x, clientY: y}
+    @menu = {path:, x:, y:}
+    @menu_ref.current.show_popover
+  end
+
+  def handle_expand_all
+    @open_paths |= AppFiles.directories_below(@menu[:path])
+  end
+
+  def handle_collapse_all
+    @open_paths -= AppFiles.directories_below(@menu[:path])
+  end
+
+.tree
+  = H.context(selected_path: $selected_path, open_paths: @open_paths, toggle: H.callback(self, :handle_toggle), open_menu: H.callback(self, :handle_open_menu)) do
+    %Directory{path: AppFiles::TOP}
+
+  %ContextMenu.menu#tree-menu(popover="manual" ref=@menu_ref){
+    aria: {label: @menu[:path]},
+    style: {__x: "#{@menu[:x]}px", __y: "#{@menu[:y]}px"}
+  }
+    %button(type="button" popovertarget="tree-menu" popovertargetaction="hide" onclick=handle_expand_all) Expand all
+    %button(type="button" popovertarget="tree-menu" popovertargetaction="hide" onclick=handle_collapse_all) Collapse all
+
+:css
+  .tree {
+    min-height: 100%;
+    padding: 1.5em;
+    font-size: .8em;
+    user-select: none;
+  }
+
+  .menu {
+    --width: 10rem;
+
+    position: fixed;
+    /* At the pointer, but never outside of the window. */
+    inset: min(var(--y), 100dvh - 6rem) auto auto min(var(--x), 100vw - var(--width) - 1rem);
+    width: var(--width);
+    margin: 0;
+    padding: .375rem;
+    color: var(--text);
+    background: var(--surface-raised);
+    border: var(--thin-border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-lg);
+    font-size: .875rem;
+  }
+
+  button {
+    display: block;
+    width: 100%;
+    padding: .375rem .625rem;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover,
+    &:focus-visible {
+      background: var(--accent-soft);
+      outline: none;
+    }
+  }
