@@ -171,12 +171,16 @@
   font-variant-ligatures: none;
 }
 
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-  line-height: inherit;
-  font-size: inherit;
+/* Layered so that the component layers can override it. This stylesheet loads
+   first, which makes root the lowest layer. */
+@layer root {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+    line-height: inherit;
+    font-size: inherit;
+  }
 }
 
 body {

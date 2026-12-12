@@ -12,7 +12,12 @@
 :ruby
   current = THEMES.find { _1[:value] == @@theme } || THEMES.first
 
-%PopoverButton{id: "theme-menu", title: "Choose theme", popover_class: ClassNames[:popover]}
+%PopoverButton{
+  id: "theme-menu",
+  title: "Choose theme",
+  button_class: ClassNames[:trigger],
+  popover_class: ClassNames[:popover]
+}
   %span.icon(slot="button" aria-hidden="true")= current[:icon]
 
   = THEMES.map do |theme|
@@ -29,6 +34,31 @@
       %span= theme[:label]
 
 :css
+  /* Only the emoji, without the button around it. */
+  .trigger {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    font-size: 1.5rem;
+    line-height: 1;
+  }
+
+  /* Scales the icon, not the button, since the popover is anchored to that. */
+  .trigger .icon {
+    transition: scale 150ms ease-out;
+  }
+
+  .trigger:hover .icon,
+  .trigger:focus-visible .icon {
+    scale: 1.25;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .trigger .icon {
+      transition: none;
+    }
+  }
+
   .icon {
     display: grid;
     place-items: center;
