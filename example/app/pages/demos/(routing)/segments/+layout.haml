@@ -1,0 +1,49 @@
+:ruby
+  Heading = import("/components/Layout/Heading")
+
+%article
+  %slot
+
+  %Heading(level=3) Parallel routes
+  %p
+    The layout renders the page above and the two slots below. Each slot is a
+    directory starting with
+    %code<> @
+    and matches the same path on its own, with its own
+    %code< $params
+    \.
+
+  .slots
+    %section
+      %h4
+        %code @match/[[...parts]]
+      .content
+        %slot(name="match")
+    %section
+      %h4
+        %code @detail/[name]
+      .content
+        %slot(name="detail")
+
+:css
+  .slots {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
+    gap: 1rem;
+  }
+
+  section {
+    padding: 1rem;
+    border: var(--thin-border);
+    border-radius: var(--radius);
+    background: var(--surface-raised);
+  }
+
+  h4 {
+    margin: 0 0 .75rem;
+  }
+
+  .content:empty::before {
+    content: "No page in this slot matches the path.";
+    color: var(--text-muted);
+  }

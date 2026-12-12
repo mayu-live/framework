@@ -935,6 +935,30 @@ class Mayu::SessionTest < Minitest::Test
     assert_includes(html, "Segments: alpha / beta")
   end
 
+  def test_session_renders_example_parallel_route_slots
+    provider =
+      Mayu::Build::Configuration.new(
+        root: File.expand_path("../../../../example", __dir__)
+      ).development_provider
+    env = FakeEnvironment.new(module_provider: provider)
+    render = lambda do |path|
+      request_info =
+        Mayu::Session::RequestInfo.new(origin: "https://app.example",
+          path:,
+          headers: {},
+          http2: false)
+      Mayu::Session.new(environment: env, request_info:).render
+    end
+
+    one_segment = render.call("/demos/segments/alpha")
+    assert_includes(one_segment, "Details for")
+    assert_includes(one_segment, "Segments: alpha")
+
+    two_segments = render.call("/demos/segments/alpha/beta")
+    refute_includes(two_segments, "Details for")
+    assert_includes(two_segments, "Segments: alpha / beta")
+  end
+
   def test_session_renders_silent_haml_demo_route
     provider =
       Mayu::Build::Configuration.new(

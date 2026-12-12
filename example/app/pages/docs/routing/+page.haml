@@ -45,6 +45,45 @@
     * `/about`
     * `/`
 
+    ## Directory names
+
+    | Directory | Matches |
+    | --- | --- |
+    | `posts` | That exact segment |
+    | `[id]` | One segment, as `$params[:id]` |
+    | `[...path]` | One or more segments, as an array |
+    | `[[...path]]` | Zero or more segments, as an array |
+    | `(marketing)` | Nothing. It groups routes without changing the path |
+    | `@sidebar` | Nothing. It is a slot for a parallel route |
+
+    ## Parallel routes
+
+    A directory starting with `@` renders into a named slot of the layout next
+    to it, beside the main page:
+
+    * `app/pages/posts/`
+      * `+layout.haml`
+      * `+page.haml`
+      * `@sidebar/`
+        * `+page.haml`
+
+    ```haml
+    -# app/pages/posts/+layout.haml
+    %slot
+    %aside
+      %slot(name="sidebar")
+    ```
+
+    Each slot matches the whole path on its own and gets its own `$params`. The
+    slot is empty when none of its pages match. A path still needs a main page;
+    a slot alone does not make a route.
+
+    When several pages in a slot match, the most specific one is rendered. A
+    `+layout.haml` inside the slot's directory wraps only the pages in that slot.
+
+    The [route segments demo](/demos/segments) shows groups, an optional
+    catch-all and two slots.
+
     ## Not found
 
     A `+not-found.haml` file is rendered when no page matches a path. The

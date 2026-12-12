@@ -5,6 +5,7 @@
   EXAMPLES = %w[
     /demos/segments
     /demos/segments/alpha
+    /demos/segments/beta
     /demos/segments/alpha/beta
     /demos/segments/alpha/beta/gamma
   ]
@@ -15,19 +16,18 @@
 %head
   %title Route segments
 
-%article
-  %Heading(level=2) Route segments
-  %p
-    This page is inside a route group and uses an optional catch-all segment.
-    It matches all of the paths below, and its directory is
-    %code< (routing)/segments/[[...parts]]
-    \.
-  %ul
-    = EXAMPLES.map do |path|
-      %li[path]
-        %Link(href=path)= path
-  %p
-    = if parts.empty?
-      No segments were supplied.
-    = else
-      Segments: #{parts.join(" / ")}
+%Heading(level=2) Route segments
+%p
+  This page is inside a route group and uses an optional catch-all segment.
+  It matches all of the paths below, and its directory is
+  %code< (routing)/segments/[[...parts]]
+  \.
+%ul
+  = EXAMPLES.map do |path|
+    %li[path]
+      %Link(href=path)= path
+%p
+  = if parts.empty?
+    No segments were supplied.
+  = else
+    Segments: #{parts.join(" / ")}

@@ -1,0 +1,20 @@
+%dl
+  %dt Path
+  %dd
+    %code= $path
+  %dt Params
+  %dd
+    %code= $params.inspect
+
+:css
+  dl {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: .25rem 1rem;
+    margin: 0;
+  }
+
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
