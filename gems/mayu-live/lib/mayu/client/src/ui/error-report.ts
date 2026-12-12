@@ -20,6 +20,8 @@ export type ErrorReport = {
   type: string;
   // The file, with the line and column when the error names them.
   location: string;
+  // The file from the root of the app: "app/pages/+page.haml".
+  path: string;
   message: string;
   hints: string[];
   source: SourceLine[];
@@ -98,6 +100,7 @@ export function buildReport(error: RenderErrorInfo): ErrorReport {
       line === null
         ? file
         : `${file}:${[line, column].filter((n) => n !== null).join(":")}`,
+    path: file.replace(/^app:\//, "app/"),
     message: error.message,
     hints: error.hints,
     source: sourceLines(error.source, marked, line, column),

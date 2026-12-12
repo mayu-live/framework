@@ -1,5 +1,13 @@
 <style>
   :host {
+    /* Dark scrollbars and checkbox. */
+    color-scheme: dark;
+    /* The distance between things, and from them to the edges around them. */
+    --space: 0.5rem;
+    --radius: 2px;
+    /* A line of text in a header is as high as the buttons next to it, so
+       it is centred on them, and they stay at the top when it wraps. */
+    --button-size: 1.5rem;
     --panel-bg: #0f1117;
     --panel-border: #232834;
     --panel-shadow: 0 30px 80px rgba(0, 0, 0, 0.45);
@@ -31,17 +39,18 @@
     transform: translate(-50%, -50%);
     width: min(94vw, 1100px);
     max-height: 88vh;
+    max-height: 88dvh;
     margin: 0;
     padding: 0;
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
     background: var(--panel-bg);
     border: 1px solid var(--panel-border);
-    border-radius: 12px;
+    border-radius: var(--radius);
     overflow: hidden;
     box-shadow: var(--panel-shadow);
     z-index: 10001;
-    font-size: 0.84rem;
+    font-size: 0.8rem;
     line-height: 1.4;
   }
 
@@ -50,101 +59,188 @@
     backdrop-filter: blur(6px);
   }
 
-  /* The header names the error: class, location and message. Everything
-     below it is detail and scrolls as one page. */
+  /* The header names the error: class, message and hints. */
   header {
     display: grid;
-    gap: 0.5rem;
-    padding: 0.75rem 1rem 0.85rem;
+    gap: 0.25rem;
+    padding: var(--space);
     background: linear-gradient(135deg, #1b0f17, #1c1324 55%, #141722);
     border-bottom: 1px solid var(--line);
   }
 
-  .location {
+  .title {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: var(--space);
+  }
+
+  .actions {
+    position: relative;
     display: flex;
-    align-items: baseline;
-    gap: 0.6rem;
-    min-width: 0;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  /* The class and the message are one run of text, so a long message wraps
+     to the full width, below the class. */
+  h1 {
+    margin: 0;
+    font-size: 1.2em;
+    font-weight: 600;
+    line-height: var(--button-size);
+    color: #fff;
+    overflow-wrap: anywhere;
   }
 
   .exception-class {
-    flex: 0 0 auto;
-    padding: 0.12rem 0.45rem;
-    border-radius: 999px;
+    padding: 0 0.35rem;
+    border-radius: var(--radius);
     background: var(--badge-bg);
     color: var(--badge-text);
-    font-size: 0.74em;
-    letter-spacing: 0.05em;
-    white-space: nowrap;
+    font-weight: 400;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
   }
 
-  h1 {
-    flex: 1 1 auto;
-    min-width: 0;
-    margin: 0;
-    font-size: 0.94em;
-    font-weight: 600;
-    color: var(--text);
-    overflow-wrap: anywhere;
-  }
-
-  h2 {
-    margin: 0;
-    font-size: 1.25em;
-    font-weight: 600;
-    line-height: 1.3;
-    color: #fff;
-    /* Build errors report multi-line messages. */
+  /* Build errors report multi-line messages. */
+  #message {
     white-space: pre-wrap;
-    overflow-wrap: anywhere;
   }
 
-  .close {
-    flex: 0 0 auto;
-    align-self: flex-start;
+  .button {
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    /* Square, also when the row they are in runs out of room. */
+    flex: none;
+    width: var(--button-size);
+    height: var(--button-size);
     border: 1px solid var(--line);
     background: transparent;
     color: var(--muted);
-    border-radius: 6px;
-    padding: 0.18rem 0.45rem;
-    font: inherit;
-    font-size: 0.88em;
-    line-height: 1.2;
+    border-radius: var(--radius);
+    padding: 0;
     cursor: pointer;
     transition: all 120ms ease;
   }
 
-  .close:hover {
+  /* The icons were drawn for Mayu, on a grid of 16 pixels, and are in the
+     public domain (CC0). */
+  .icon {
+    width: 1rem;
+    height: 1rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.25;
+    stroke-linecap: square;
+  }
+
+  .button:not(.is-copied) .check-icon,
+  .button.is-copied .copy-icon {
+    display: none;
+  }
+
+  /* Covers what is left of the buttons instead of taking room from it, so
+     nothing moves when it comes and goes. */
+  .copy-status {
+    position: absolute;
+    right: 100%;
+    margin-right: 0.25rem;
+    font-size: 0.88em;
+    line-height: calc(var(--button-size) - 2px);
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  .copy-status:not(:empty) {
+    padding: 0 0.35rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--panel-bg);
+    color: var(--text);
+  }
+
+  .button:hover {
     color: var(--text);
     border-color: var(--accent);
   }
 
-  /* The details read top to bottom like the terminal report. Only this
-     element scrolls vertically; wide content scrolls sideways in place. */
+  /* The source takes the room the component path and the backtrace leave,
+     and each of the three scrolls on its own. Only the first row is
+     explicit, so a hidden section takes no row. The report itself scrolls
+     only in a window too low for all the minimum heights. */
   .report {
     display: grid;
-    gap: 1.25rem;
-    padding: 1rem 1rem 1.1rem;
+    grid-template-rows: minmax(10rem, 1fr);
+    grid-auto-rows: auto;
+    gap: var(--space);
+    min-height: 0;
+    padding: var(--space);
     overflow-y: auto;
+    overscroll-behavior: contain;
   }
 
   section {
     display: grid;
-    gap: 0.4rem;
+    gap: 0.25rem;
     min-width: 0;
+    min-height: 0;
+  }
+
+  /* Each part of the report is a panel, headed by what it shows. */
+  .report section {
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 0;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    overflow: clip;
+  }
+
+  .report header {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space);
+    padding: 0.25rem var(--space);
+    background: none;
+  }
+
+  /* The button sits evenly in the corner, the name above the source. */
+  .report .file header {
+    align-items: start;
+    padding-right: 0.25rem;
+  }
+
+  .file h2 {
+    color: var(--text);
+    font-size: 0.92em;
+    font-weight: 600;
+    line-height: var(--button-size);
+    letter-spacing: normal;
+    text-transform: none;
+    overflow-wrap: anywhere;
+  }
+
+  /* Without a source only the file is shown, and takes no more room. */
+  .report:has(#source:empty) {
+    grid-template-rows: auto;
+  }
+
+  #source:empty {
+    display: none;
+  }
+
+  .file:has(#source:empty) header {
+    border-bottom: none;
   }
 
   section[hidden] {
     display: none;
   }
 
-  h3 {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 1rem;
+  h2 {
     margin: 0;
-    font-size: 0.72em;
+    font-size: 0.75em;
     font-weight: 500;
     color: var(--dim);
     text-transform: uppercase;
@@ -158,9 +254,7 @@
     align-items: center;
     gap: 0.4rem;
     color: var(--muted);
-    text-transform: none;
-    letter-spacing: normal;
-    font-size: 1.05em;
+    font-size: 0.79em;
     cursor: pointer;
   }
 
@@ -183,15 +277,29 @@
     padding: 0;
     list-style: none;
     min-width: 0;
-    overflow-x: auto;
+    overflow: auto;
     font-size: 0.92em;
-    line-height: 1.5;
+    line-height: 1.4;
   }
 
-  ol {
-    padding: 0.35rem 0;
+  #tree {
+    max-height: 30vh;
+    max-height: 30dvh;
+  }
+
+  #backtrace {
+    max-height: 22vh;
+    max-height: 22dvh;
+  }
+
+  /* The column is as wide as the longest line, so the tint of a marked line
+     reaches the end when the list is scrolled sideways. */
+  .report :is(ul, ol) {
+    display: grid;
+    grid-template-columns: minmax(max-content, 1fr);
+    align-content: start;
+    padding: 0.25rem 0;
     background: var(--code-bg);
-    border-radius: 8px;
   }
 
   li {
@@ -205,10 +313,9 @@
     white-space: pre-wrap;
   }
 
-  /* Source lines carry their own gutter; the failing one is tinted and
-     marked at the left edge. */
+  /* The failing line is tinted and marked at the left edge. */
   .source-line {
-    padding: 0 0.75rem;
+    padding: 0 var(--space);
     color: #d7dbe6;
     font-variant-numeric: tabular-nums;
   }
@@ -219,9 +326,25 @@
     color: var(--highlight-text);
   }
 
+  /* Line numbers and the caret are not part of the source, so selecting
+     and copying it leaves them out. */
+  .source-number,
+  .source-caret {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  .source-number {
+    color: var(--dim);
+  }
+
+  .is-interesting .source-number {
+    color: inherit;
+  }
+
   /* Points at the offending column of the line above it. */
   .source-caret {
-    padding: 0 0.75rem;
+    padding: 0 var(--space);
     background: var(--highlight);
     box-shadow: inset 3px 0 0 var(--accent);
     color: var(--accent);
@@ -231,12 +354,13 @@
   /* One line per component, indented by its depth; runs of plain elements
      share a line, like the server log. */
   .tree-item {
-    padding-left: calc(var(--depth, 0) * 1.2em);
+    padding: 0 var(--space);
+    padding-left: calc(var(--space) + var(--depth, 0) * 1.2em);
     color: var(--text);
   }
 
   .trace-item {
-    padding: 0.05rem 0.5rem;
+    padding: 0 var(--space);
     color: var(--text);
   }
 
@@ -273,33 +397,85 @@
 </style>
 <dialog id="dialog">
   <header>
-    <div class="location">
-      <span id="type" class="exception-class"></span>
-      <h1 id="location"></h1>
-      <button id="close" class="close">Close</button>
+    <div class="title">
+      <h1>
+        <span id="type" class="exception-class"></span>
+        <span id="message"></span>
+      </h1>
+      <div class="actions">
+        <span id="copy-status" class="copy-status" role="status"></span>
+        <button
+          id="copy"
+          class="button"
+          type="button"
+          title="Copy error"
+          aria-label="Copy error"
+        >
+          <svg class="icon copy-icon" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M5.5 5.5h8v8h-8z" />
+            <path d="M10.5 2.5h-8v8" /></svg
+          ><svg class="icon check-icon" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M2.5 8.5 6 12l7.5-8" />
+          </svg>
+        </button>
+        <button
+          id="close"
+          class="button"
+          type="button"
+          title="Close"
+          aria-label="Close"
+        >
+          <svg class="icon" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="m3.5 3.5 9 9" />
+            <path d="m12.5 3.5-9 9" />
+          </svg>
+        </button>
+      </div>
     </div>
-    <h2 id="message"></h2>
-  </header>
-  <div class="report">
     <section>
       <ul id="hints"></ul>
     </section>
-    <section>
-      <h3>Source</h3>
+  </header>
+  <div class="report">
+    <section class="file">
+      <header>
+        <h2 id="location"></h2>
+        <div class="actions">
+          <span id="copy-file-status" class="copy-status" role="status"></span
+          ><button
+            id="copy-file"
+            class="button"
+            type="button"
+            title="Copy file path"
+            aria-label="Copy file path"
+          >
+            <svg class="icon copy-icon" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M5.5 5.5h8v8h-8z" />
+              <path d="M10.5 2.5h-8v8" /></svg
+            ><svg
+              class="icon check-icon"
+              viewBox="0 0 16 16"
+              aria-hidden="true"
+            >
+              <path d="M2.5 8.5 6 12l7.5-8" />
+            </svg>
+          </button>
+        </div>
+      </header>
       <ol id="source"></ol>
     </section>
     <section>
-      <h3>Component path</h3>
+      <header><h2>Component path</h2></header>
       <ul id="tree"></ul>
     </section>
     <section>
-      <h3>
-        Backtrace
+      <header>
+        <h2>Backtrace</h2>
         <label id="framework-toggle" class="toggle" hidden>
           <input id="framework-checkbox" type="checkbox" />
           <span id="framework-count"></span>
         </label>
-      </h3>
+      </header>
       <ul id="backtrace"></ul>
     </section>
   </div>

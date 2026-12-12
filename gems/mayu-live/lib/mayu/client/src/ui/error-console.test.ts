@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 
-import { logToConsole } from "./error-console";
+import { logToConsole, reportText } from "./error-console";
 import { buildReport } from "./error-report";
 
 afterEach(() => vi.restoreAllMocks());
@@ -44,4 +44,33 @@ it("logs the error with the source around it and one style per line", () => {
     "%capp:/pages/+page.haml:8:in 'render'",
   ]);
   expect(styles).toHaveLength(lines.length);
+});
+
+it("gives the same as plain text, counting the frames through Mayu", () => {
+  const report = buildReport({
+    file: "app:/a.haml",
+    type: "RuntimeError",
+    message: "boom",
+    backtrace: ["app:/a.haml:1:in 'render'", "async/task.rb:9:in 'run'"],
+    source: "= raise\n",
+    treePath: [],
+    line: 1,
+    column: null,
+    hints: [],
+  });
+  const shown = [
+    "RuntimeError: boom",
+    "app:/a.haml:1",
+    "> 1 | = raise",
+    "app:/a.haml:1:in 'render'",
+  ];
+
+  expect(reportText(report, false).split("\n")).toEqual([
+    ...shown,
+    "1 more frames through Mayu",
+  ]);
+  expect(reportText(report, true).split("\n")).toEqual([
+    ...shown,
+    "async/task.rb:9:in 'run'",
+  ]);
 });

@@ -123,6 +123,22 @@ describe("renderError", () => {
     expect(highlighted[0].textContent).toBe("2  const b = 2;");
   });
 
+  it("keeps the line numbers apart from the source, and blank lines in it", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    renderError(error({ source: "a\n\nb\n", line: 1 }));
+
+    const lines = [...overlay().querySelectorAll(".source-line")];
+    expect(
+      lines.map((line) => line.querySelector(".source-number")!.textContent),
+    ).toEqual(["1  ", "2  ", "3  "]);
+    expect(lines.map((line) => line.lastChild!.textContent)).toEqual([
+      "a",
+      "\n",
+      "b",
+    ]);
+  });
+
   it("points at the column a build error reports and shows its hints", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
 
@@ -152,6 +168,42 @@ describe("renderError", () => {
     expect(hints[0].textContent).toBe("Did you mean ./colors.json?");
   });
 
+  it("copies the error and says whether that worked", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const writeText = vi.fn().mockResolvedValueOnce(undefined);
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+
+    renderError(error({ message: "boom" }));
+    const root = overlay();
+    const status = root.getElementById("copy-status")!;
+
+    root.getElementById("copy")!.click();
+    await vi.waitFor(() => expect(status.textContent).toBe("Copied"));
+    expect(writeText.mock.calls[0][0]).toContain("RuntimeError: boom");
+
+    writeText.mockRejectedValueOnce(new Error("denied"));
+    root.getElementById("copy")!.click();
+    await vi.waitFor(() => expect(status.textContent).toBe("Copy failed"));
+
+    vi.unstubAllGlobals();
+  });
+  it("copies the path of the file without the line", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+
+    renderError(error({ file: "app:/pages/+page.haml", line: 3 }));
+    const button = overlay().getElementById("copy-file")!;
+    button.click();
+
+    await vi.waitFor(() =>
+      expect(button.classList.contains("is-copied")).toBe(true),
+    );
+    expect(writeText).toHaveBeenCalledWith("app/pages/+page.haml");
+    expect(overlay().getElementById("copy-status")!.textContent).toBe("");
+
+    vi.unstubAllGlobals();
+  });
   it("hides the sections that have no content", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
 
