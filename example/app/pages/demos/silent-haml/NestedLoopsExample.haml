@@ -1,0 +1,15 @@
+- %w[alpha beta gamma].each do |item|
+  - [1, 2].each do |number|
+    %span= "#{item}-#{number}"
+
+- %w[A skip B stop C].each do |item|
+  - next if item == "skip"
+  - break if item == "stop"
+  %span= item
+
+:css
+  span {
+    padding: 0.15rem 0.5rem;
+    border-radius: 999px;
+    background: var(--accent-soft);
+  }

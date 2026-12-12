@@ -1,0 +1,10 @@
+:ruby
+  ITEMS = %w[alpha beta gamma].freeze
+
+%ul
+  - ITEMS.each do |item|
+    %li= item
+
+%ul
+  - ITEMS.each { |item|
+    %li= item

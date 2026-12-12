@@ -1,78 +1,27 @@
 :ruby
   Heading = import("/components/Layout/Heading")
-  Button = import("/components/Form/Button")
-  Select = import("/components/Form/Select")
+  HighlightedCodeBlock = import("/components/UI/HighlightedCodeBlock")
+  ComponentCall = import("./ComponentCall")
+  PropSelect = import("./PropSelect")
+  PropToggle = import("./PropToggle")
+  SetupExample = import("./SetupExample")
+  ConditionsExample = import("./ConditionsExample")
+  CaseExample = import("./CaseExample")
+  IteratorExample = import("./IteratorExample")
+  LoopsExample = import("./LoopsExample")
+  NestedLoopsExample = import("./NestedLoopsExample")
   ReturnExample = import("./ReturnExample")
 
-  ITEMS = %w[alpha beta gamma].freeze
-  CONTROL_ITEMS = ["A", "skip", "B", "stop", "C"].freeze
-  SETUP_SOURCE = "- @setup_runs += 1"
-  CONDITIONS_SOURCE = <<~HAML
-    - if @show_if
-      %p The if branch
-    - else
-      %p The else branch
-
-    - unless @show_unless
-      %p The unless branch
-    - else
-      %p The unless else branch
-  HAML
-  CASE_SOURCE = <<~HAML
-    - case @case_value
-    - when "alpha"
-      %p Alpha selected
-    - when "beta"
-      %p Beta selected
-    - else
-      %p Fallback selected
-  HAML
-  ITERATOR_SOURCE = <<~HAML
-    %ul
-      - ITEMS.each do |item|
-        %li= item
-
-    %ul
-      - ITEMS.each { |item|
-        %li= item
-  HAML
-  LOOPS_SOURCE = <<~HAML
-    - index = 0
-    - while index < ITEMS.length
-      %span= ITEMS.fetch(index)
-      - index += 1
-
-    - index = ITEMS.length
-    - until index.zero?
-      - index -= 1
-      %span= ITEMS.fetch(index)
-
-    - for item in ITEMS
-      %span= item
-  HAML
-  NESTED_LOOPS_SOURCE = <<~'HAML'
-    - ITEMS.each do |item|
-      - [1, 2].each do |number|
-        %span= "#{item}-#{number}"
-
-    - CONTROL_ITEMS.each do |item|
-      - next if item == "skip"
-      - break if item == "stop"
-      %span= item
-  HAML
-  RETURN_SOURCE = <<~HAML
-    - ["A", "stop"].each do |item|
-      - return if $stop && item == "stop"
-        %p Stopped early
-      %p= item
-  HAML
+  # The styles are left out, they have nothing to do with the syntax.
+  SOURCES = Dir[File.join(__dir__, "*Example.haml")].to_h do |path|
+    [File.basename(path), File.read(path).split("\n:css\n").first.strip]
+  end.freeze
 
   def initialize
     @show_if = true
     @show_unless = false
     @case_value = "alpha"
     @return_early = true
-    @setup_runs = 0
   end
 
   def toggle_if = @show_if = !@show_if
@@ -86,117 +35,70 @@
 %head
   %title Silent Haml
 
-- @setup_runs += 1
-
 %article.silent-haml-demo
   %Heading(level=2) Silent Haml control flow
   %p.intro
     Nested Haml under silent
-    %code -
+    %code<> -
     scripts becomes rendered children. Childless scripts still run, but evaluate to
-    %code nil
+    %code<> nil
     and add no child.
+  %p.intro Click an underlined value to change the prop.
 
   %section.example
     %h3 Childless setup code
     .example-grid
-      %pre
-        %code= SETUP_SOURCE
+      %HighlightedCodeBlock(language="haml" filename="SetupExample.haml")= SOURCES.fetch("SetupExample.haml")
       .result
-        %p
-          The side effect has run
-          %strong<>= @setup_runs
-          times for this component instance.
+        %SetupExample
         %p.muted The setup script itself produces no visible node.
 
   %section.example
     %h3 Conditions
-    .controls
-      %Button(onclick=toggle_if)= "Toggle if (#{@show_if})"
-      %Button(onclick=toggle_unless)= "Toggle unless (#{@show_unless})"
+    %ComponentCall(name="ConditionsExample")
+      %PropToggle(name="show_if" value=@show_if onclick=toggle_if)
+      %PropToggle(name="show_unless" value=@show_unless onclick=toggle_unless)
     .example-grid
-      %pre
-        %code= CONDITIONS_SOURCE
+      %HighlightedCodeBlock(language="haml" filename="ConditionsExample.haml")= SOURCES.fetch("ConditionsExample.haml")
       .result
-        - if @show_if
-          %p The if branch
-        - else
-          %p The else branch
-        - unless @show_unless
-          %p The unless branch
-        - else
-          %p The unless else branch
+        %ConditionsExample(show_if=@show_if show_unless=@show_unless)
 
   %section.example
     %h3 Case branches
-    .controls
-      %Select(label="Case value" onchange=set_case value=@case_value)
-        %option(value="alpha") alpha
-        %option(value="beta") beta
-        %option(value="other") other
+    %ComponentCall(name="CaseExample")
+      %PropSelect(name="value" value=@case_value onchange=set_case){options: %w[alpha beta other]}
     .example-grid
-      %pre
-        %code= CASE_SOURCE
+      %HighlightedCodeBlock(language="haml" filename="CaseExample.haml")= SOURCES.fetch("CaseExample.haml")
       .result
-        - case @case_value
-        - when "alpha"
-          %p Alpha selected
-        - when "beta"
-          %p Beta selected
-        - else
-          %p Fallback selected
+        %CaseExample(value=@case_value)
 
   %section.example
     %h3 Iterator blocks
     .example-grid
-      %pre
-        %code= ITERATOR_SOURCE
+      %HighlightedCodeBlock(language="haml" filename="IteratorExample.haml")= SOURCES.fetch("IteratorExample.haml")
       .result.two-results
-        %ul
-          - ITEMS.each do |item|
-            %li= item
-        %ul
-          - ITEMS.each { |item|
-            %li= item
+        %IteratorExample
 
   %section.example
     %h3 Ruby loops
     .example-grid
-      %pre
-        %code= LOOPS_SOURCE
+      %HighlightedCodeBlock(language="haml" filename="LoopsExample.haml")= SOURCES.fetch("LoopsExample.haml")
       .result.loop-result
-        - index = 0
-        - while index < ITEMS.length
-          %span= ITEMS.fetch(index)
-          - index += 1
-        - index = ITEMS.length
-        - until index.zero?
-          - index -= 1
-          %span= ITEMS.fetch(index)
-        - for item in ITEMS
-          %span= item
+        %LoopsExample
 
   %section.example
     %h3 Nested loops, next, and break
     .example-grid
-      %pre
-        %code= NESTED_LOOPS_SOURCE
+      %HighlightedCodeBlock(language="haml" filename="NestedLoopsExample.haml")= SOURCES.fetch("NestedLoopsExample.haml")
       .result.loop-result
-        - ITEMS.each do |item|
-          - [1, 2].each do |number|
-            %span= "#{item}-#{number}"
-        - CONTROL_ITEMS.each do |item|
-          - next if item == "skip"
-          - break if item == "stop"
-          %span= item
+        %NestedLoopsExample
 
   %section.example
     %h3 Nested return
     %p A separate component keeps an early return local to its own render method.
-    .controls
-      %Button(onclick=toggle_return)= "Toggle early return (#{@return_early})"
+    %ComponentCall(name="ReturnExample")
+      %PropToggle(name="stop" value=@return_early onclick=toggle_return)
     .example-grid
-      %pre
-        %code= RETURN_SOURCE
+      %HighlightedCodeBlock(language="haml" filename="ReturnExample.haml")= SOURCES.fetch("ReturnExample.haml")
       .result
         %ReturnExample(stop=@return_early)

@@ -1,0 +1,22 @@
+:ruby
+  ITEMS = %w[alpha beta gamma].freeze
+
+- index = 0
+- while index < ITEMS.length
+  %span= ITEMS.fetch(index)
+  - index += 1
+
+- index = ITEMS.length
+- until index.zero?
+  - index -= 1
+  %span= ITEMS.fetch(index)
+
+- for item in ITEMS
+  %span= item
+
+:css
+  span {
+    padding: 0.15rem 0.5rem;
+    border-radius: 999px;
+    background: var(--accent-soft);
+  }

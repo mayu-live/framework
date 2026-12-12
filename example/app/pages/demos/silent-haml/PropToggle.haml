@@ -1,0 +1,48 @@
+:ruby
+  # A boolean prop in a ComponentCall. Click the value to flip it.
+
+%span.prop
+  %span.name= $name
+  = "="
+  %button(type="button" onclick=$onclick){class: $value ? :true : :false, aria: {label: "#{$name}=#{$value}"}}= $value.to_s
+
+:css
+  .prop {
+    display: inline-block;
+    text-indent: 0;
+  }
+
+  .prop:not(:last-child) {
+    margin-right: 1ch;
+  }
+
+  .name {
+    color: #b8bb26;
+  }
+
+  button {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    cursor: pointer;
+    text-decoration: underline dotted;
+    text-underline-offset: 0.25em;
+
+    &:hover {
+      text-decoration-style: solid;
+    }
+
+    &:focus-visible {
+      outline: 2px solid currentcolor;
+      outline-offset: 2px;
+    }
+  }
+
+  .true {
+    color: oklch(80% 0.17 150);
+  }
+
+  .false {
+    color: oklch(74% 0.16 20);
+  }

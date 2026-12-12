@@ -1,0 +1,27 @@
+:ruby
+  # The Haml for rendering a component, with PropToggle and PropSelect as
+  # children, so the values can be changed right in the code.
+
+%code
+  %span.tag= "%#{$name}"
+  = "("
+  %slot
+  = ")"
+
+:css
+  code {
+    display: block;
+    margin-block: 1rem;
+    /* A long call wraps with its props indented. */
+    padding: 0.75rem 1rem 0.75rem 3ch;
+    text-indent: calc(1rem - 3ch);
+    background: light-dark(var(--deep-purple), var(--surface-sunken));
+    border: var(--thin-border);
+    border-radius: var(--radius);
+    color: #fbf1c7;
+    font-size: 0.9em;
+  }
+
+  .tag {
+    color: #fb4934;
+  }

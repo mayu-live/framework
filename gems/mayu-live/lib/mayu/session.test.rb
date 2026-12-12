@@ -975,8 +975,8 @@ class Mayu::SessionTest < Minitest::Test
     output = StringIO.new
     previous_logger = Console.logger
     Console.logger = Console::Logger.new(Console::Output::Text.new(output))
-    page = File.expand_path("../../../../example/app/pages/demos/silent-haml/+page.haml", __dir__)
-    setup_line = File.readlines(page, chomp: true).index("- @setup_runs += 1") + 1
+    example = File.expand_path("../../../../example/app/pages/demos/silent-haml/SetupExample.haml", __dir__)
+    setup_line = File.readlines(example, chomp: true).index("- @setup_runs += 1") + 1
 
     html = Mayu::Session.new(environment: env, request_info:).render
 
@@ -991,7 +991,7 @@ class Mayu::SessionTest < Minitest::Test
     refute_match(/<p[^>]*>The else branch<\/p>/, html)
     assert_includes(
       output.string,
-      "State update during render at app:/pages/demos/silent-haml/+page.haml:#{setup_line}"
+      "State update during render at app:/pages/demos/silent-haml/SetupExample.haml:#{setup_line}"
     )
     assert_includes(output.string, "> #{setup_line} │ - @setup_runs += 1")
   ensure

@@ -1,0 +1,11 @@
+:ruby
+  def initialize
+    @setup_runs = 0
+  end
+
+- @setup_runs += 1
+
+%p
+  The setup script has run
+  %strong<>= @setup_runs
+  times for this component instance.

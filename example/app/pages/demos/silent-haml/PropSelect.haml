@@ -1,0 +1,46 @@
+:ruby
+  # A string prop in a ComponentCall. Click the value to pick another one.
+
+%span.prop
+  %span.name= $name
+  = "="
+  %select(onchange=$onchange value=$value){aria: {label: $name}}
+    = $options.map do |option|
+      %option[option]{value: option}= option.inspect
+
+:css
+  .prop {
+    display: inline-block;
+    text-indent: 0;
+  }
+
+  .name {
+    color: #b8bb26;
+  }
+
+  select {
+    appearance: none;
+    field-sizing: content;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: oklch(84% 0.15 85);
+    font: inherit;
+    cursor: pointer;
+    text-decoration: underline dotted;
+    text-underline-offset: 0.25em;
+
+    &:hover {
+      text-decoration-style: solid;
+    }
+
+    &:focus-visible {
+      outline: 2px solid currentcolor;
+      outline-offset: 2px;
+    }
+  }
+
+  option {
+    background: var(--surface-raised);
+    color: var(--text);
+  }
