@@ -150,14 +150,29 @@ module Mayu
           .filter_map do |name, slot_match|
             next unless slot_match.layout_module_id == layout_module_id
 
-            Runtime::H[
-              slot_match.page,
-              slot: name,
-              params: slot_match.params,
-              query:,
-              path:
-            ]
+            slot_descriptor_for(name, slot_match, query:, path:)
           end
+      end
+
+      # The slot's page, wrapped in the layouts inside the slot's directory.
+      # Klenod lists every layout above the page, so the ones down to the
+      # layout that owns the slot are skipped: they wrap the main page. Only
+      # the outermost descriptor is placed in the slot.
+      def slot_descriptor_for(name, slot_match, query:, path:)
+        props = {params: slot_match.params, query:, path:}
+        layouts =
+          slot_match
+            .route
+            .layout_module_ids
+            .zip(slot_match.layouts)
+            .drop_while { |module_id, _layout| module_id != slot_match.layout_module_id }
+            .drop(1)
+            .map(&:last)
+
+        outermost, *inner = [*layouts, slot_match.page]
+        child = inner.reverse.reduce(nil) { |descendant, type| Runtime::H[type, *descendant, **props] }
+
+        Runtime::H[outermost, *child, slot: name, **props]
       end
 
       def slot_module_ids_for(match)

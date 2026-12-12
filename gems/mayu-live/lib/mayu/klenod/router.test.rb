@@ -26,7 +26,9 @@ class Mayu::Klenod::RouterTest < Minitest::Test
   Route = Data.define(:page_module_id, :layout_module_ids)
   SpecialRoute = Data.define(:view_module_id, :layout_module_ids)
   SlotRoute = Data.define(:page_module_id, :layout_module_ids)
-  SlotMatch = Data.define(:page, :params, :route, :layout_module_id)
+  SlotMatch = Data.define(:page, :params, :route, :layout_module_id) do
+    def layouts = []
+  end
   Match = Data.define(:page, :layouts, :params, :route, :slots)
   SpecialMatch = Data.define(:page, :layouts, :params, :route, :status)
   Asset = Data.define(:url)
@@ -133,6 +135,45 @@ class Mayu::Klenod::RouterTest < Minitest::Test
       ],
       resolved.module_ids
     )
+  end
+
+  def test_wraps_parallel_route_pages_in_the_layouts_inside_the_slot
+    Dir.mktmpdir("mayu-klenod-router-slot-layouts") do |root|
+      pages = File.join(root, "app", "pages")
+      FileUtils.mkdir_p(File.join(pages, "photos", "[id]"))
+      FileUtils.mkdir_p(File.join(pages, "photos", "@modal", "[id]"))
+      File.write(File.join(root, "app", "root.haml"), "%slot\n")
+      File.write(File.join(pages, "+layout.haml"), "%slot\n")
+      File.write(File.join(pages, "photos", "+layout.haml"), "%slot\n%slot(name=\"modal\")\n")
+      File.write(File.join(pages, "photos", "[id]", "+page.haml"), "%p Photo\n")
+      File.write(File.join(pages, "photos", "@modal", "+layout.haml"), "%dialog\n  %slot\n")
+      File.write(File.join(pages, "photos", "@modal", "[id]", "+layout.haml"), "%figure\n  %slot\n")
+      File.write(File.join(pages, "photos", "@modal", "[id]", "+page.haml"), "%p Modal photo\n")
+
+      provider = Mayu::Build::Configuration.new(root:).development_provider
+      component = ->(path) { provider.exports(provider.entry(path))::Default }
+      resolved = Mayu::Klenod::Router.new(provider).resolve("/photos/1?zoom=2")
+
+      photos_layout =
+        resolved.descriptor.children.descriptors.fetch(0).children.descriptors.fetch(0)
+      outer = photos_layout.children.slots.fetch(:modal).fetch(0)
+      inner = outer.children.descriptors.fetch(0)
+      page = inner.children.descriptors.fetch(0)
+
+      assert_equal(
+        [
+          component.call("pages/photos/@modal/+layout.haml"),
+          component.call("pages/photos/@modal/[id]/+layout.haml"),
+          component.call("pages/photos/@modal/[id]/+page.haml")
+        ],
+        [outer, inner, page].map(&:type)
+      )
+      [outer, inner, page].each do |descriptor|
+        assert_equal({id: "1"}, descriptor.props[:params])
+        assert_equal("2", descriptor.props[:query][:zoom])
+        assert_equal("/photos/1", descriptor.props[:path])
+      end
+    end
   end
 
   def test_resolves_a_not_found_page_with_its_status_and_assets
