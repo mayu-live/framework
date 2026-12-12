@@ -5,6 +5,7 @@ require "stringio"
 require "tmpdir"
 require "console/output/terminal"
 
+require "mayu/runtime/render_error_event"
 require_relative "../build"
 
 class Mayu::Build::UpdateLoggerTest < Minitest::Test
@@ -31,6 +32,46 @@ class Mayu::Build::UpdateLoggerTest < Minitest::Test
       assert_includes(output.string, "reevaluated:")
       assert_includes(output.string, "virtual:/router.rb")
     end
+  end
+
+  def test_each_section_has_its_own_marker_and_colour
+    output = StringIO.new
+    output.define_singleton_method(:winsize) { [24, 120] }
+    terminal = Console::Output::Terminal.new(output, format: Console::Terminal::XTerm)
+    logger = Mayu::Build::UpdateLogger.new(source_dir: "/app", logger: Console::Logger.new(terminal))
+    result = result(reloaded: ["app:/Card.haml"], reevaluated: ["virtual:/router.rb"])
+    event = Klenod::Build::UpdateEvent.new(["/app/Card.haml"], ["/app/Old.haml"], 4, result)
+
+    logger.log(update: Update.new(event, []), duration: 0.001)
+
+    assert_includes(output.string, "\e[33m~\e[0m Card.haml")
+    assert_includes(output.string, "\e[31m- Old.haml\e[0m")
+    assert_includes(output.string, "\e[36m↻ app:/Card.haml\e[0m")
+    assert_includes(output.string, "\e[2m* virtual:/router.rb\e[0m")
+  end
+
+  # Render errors are drawn by mayu-live, which cannot depend on klenod-build.
+  # This keeps its layout the same as the one build errors get from Klenod.
+  def test_render_errors_have_the_same_layout_as_build_errors
+    source = (1..12).map { "line #{it}\n" }.join.sub("line 8\n", "\n")
+    excerpt = (7..11).map { {line: it, text: source.lines(chomp: true)[it - 1], highlight: it == 9} }
+    message = "boom\n\nmore"
+    klenod =
+      Klenod::Build::SourceExcerpt.message(
+        module_id: "app:/x.haml", line: 9, kind: "RuntimeError", source:, message:, links: false
+      )
+    event =
+      Mayu::Runtime::RenderErrorEvent.new(
+        component: nil, error: "RuntimeError", message:, backtrace: [], hidden_frames: 0,
+        sources: [{file: "app:/x.haml", excerpts: [excerpt]}], tree_path: [], root: "/app"
+      )
+    stream = StringIO.new
+    Console::Terminal::Formatter::MayuRenderError
+      .new(Console::Terminal::XTerm.new(stream))
+      .format(event.to_hash, stream)
+
+    # Console puts the colour before the bold code, Klenod after it.
+    assert_equal(klenod.gsub("\e[1;31m", "\e[31;1m"), stream.string.chomp)
   end
 
   def test_logs_a_source_error_without_a_backtrace

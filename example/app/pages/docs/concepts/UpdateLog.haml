@@ -12,15 +12,15 @@
       [:meta, "[oid=0x1340] [ec=0x1348] [pid=49710] [#{Time.now}]"]
     ],
     [INDENT, PIPE, " ", [:title, "Update #43 completed"], " ", [:meta, "(7.3ms)"]],
-    [INDENT, PIPE, "   changed files:"],
+    [INDENT, PIPE, "   ", [:meta, "changed files:"]],
     [INDENT, PIPE, "     ", [:changed, "~"], " components/Form/Button.haml"],
-    [INDENT, PIPE, "   reloaded:"],
-    [INDENT, PIPE, "     ", [:changed, "~"], " app:/components/Form/Button.haml"],
-    [INDENT, PIPE, "   reevaluated:"],
-    [INDENT, PIPE, "     ", [:reevaluated, "*"], " app:/pages/docs/concepts/HamlExample.haml"],
-    [INDENT, PIPE, "     ", [:reevaluated, "*"], " app:/pages/docs/concepts/+page.haml"],
-    [INDENT, PIPE, "     ", [:reevaluated, "*"], " virtual:/router.rb"],
-    [INDENT, PIPE, "   assets:"],
+    [INDENT, PIPE, "   ", [:meta, "reloaded:"]],
+    [INDENT, PIPE, "     ", [:reloaded, "↻ app:/components/Form/Button.haml"]],
+    [INDENT, PIPE, "   ", [:meta, "reevaluated:"]],
+    [INDENT, PIPE, "     ", [:reevaluated, "* app:/pages/docs/concepts/HamlExample.haml"]],
+    [INDENT, PIPE, "     ", [:reevaluated, "* app:/pages/docs/concepts/+page.haml"]],
+    [INDENT, PIPE, "     ", [:reevaluated, "* virtual:/router.rb"]],
+    [INDENT, PIPE, "   ", [:meta, "assets:"]],
     [INDENT, PIPE, "     ", [:added, "+ /components_Form_Button_haml_inline_0_css.8da258a9ecfe67ec.css"]],
     [INDENT, PIPE, "     ", [:added, "+ /components_Form_Button_haml_inline_0_css.d2def4628ee5d299.css.map"]],
     [INDENT, PIPE, "     ", [:removed, "- /components_Form_Button_haml_inline_0_css.89c275abb6e4c961.css"]],
@@ -82,9 +82,12 @@
     color: oklch(78% 0.14 75);
   }
 
+  .reloaded {
+    color: oklch(78% 0.09 200);
+  }
+
   .reevaluated {
-    color: oklch(90% 0.16 95);
-    font-weight: bold;
+    color: oklch(62% 0.01 90);
   }
 
   .added {

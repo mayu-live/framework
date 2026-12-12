@@ -41,13 +41,16 @@ class Mayu::Runtime::RenderErrorEventTest < Minitest::Test
     Console::Logger.new(Console::Output::Text.new(output)).error("page", event: event)
     text = output.string
 
-    assert_includes(text, "RuntimeError: boom")
-    assert_includes(text, "app/pages/+page.haml:3:in 'render'")
+    assert_includes(text, "× RuntimeError: boom")
+    assert_includes(text, "  at app:/pages/+page.haml:3:in 'Page#render'")
     assert_includes(text, "2 more frames through Mayu")
     refute_includes(text, "vendor/bundle")
     refute_includes(text, "vcomponent.rb")
-    assert_includes(text, "    2: %p hello")
-    assert_includes(text, ">   3: = raise")
+    assert_includes(text, "    ╭─[app/pages/+page.haml:3]")
+    assert_includes(text, "  2 │ %p hello")
+    assert_includes(text, "> 3 │ = raise")
+    assert_operator(text.index("╰────"), :<, text.index("  at app:/"), "expected the excerpt before the frames")
+    assert_operator(text.index("more frames"), :<, text.index("#document"), "expected the tree path last")
     assert_includes(text, "#document > %Html > %html > %body\n")
     assert_includes(text, "  %Layout (app:/pages/+layout.haml)\n")
     assert_includes(text, "    %main\n")
@@ -98,7 +101,7 @@ class Mayu::Runtime::RenderErrorEventTest < Minitest::Test
     error = RuntimeError.new("boom")
     error.set_backtrace(
       [
-        "/app/app/pages/+page.haml:3:in 'render'",
+        "/app/app/pages/+page.haml:3:in 'Mayu::ModuleNamespace::Mod[\"app:/pages/+page.haml\"]::Exports::Page#render'",
         "/app/vendor/bundle/ruby/4.0.0/gems/async-2.45.1/lib/async/task.rb:9:in 'run'",
         "/app/gems/mayu-live/lib/mayu/runtime/vnodes/vcomponent.rb:1:in 'update'"
       ]

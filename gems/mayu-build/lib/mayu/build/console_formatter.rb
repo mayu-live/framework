@@ -10,6 +10,7 @@
 require "console/output/terminal"
 
 require "mayu/hot_reload"
+require "mayu/runtime/error_format"
 require_relative "error_report"
 require_relative "update_event"
 
@@ -24,6 +25,8 @@ module Console
       # files, so the same code writes colour to a terminal and plain text to
       # a file.
       class MayuUpdate
+        include Mayu::Runtime::ErrorFormat
+
         KEY = Mayu::Build::UpdateEvent::TYPE
 
         def initialize(terminal)
@@ -34,6 +37,8 @@ module Console
           @terminal[:mayu_update_changed] ||= @terminal.style(:yellow)
           @terminal[:mayu_update_added] ||= @terminal.style(:green)
           @terminal[:mayu_update_removed] ||= @terminal.style(:red)
+          @terminal[:mayu_update_reloaded] ||= @terminal.style(:cyan)
+          define_error_styles
         end
 
         def format(event, stream, verbose: false, width: 80)
@@ -44,8 +49,8 @@ module Console
             "#{paint(status_style, "Update ##{event[:version]} #{event[:status]}")} " \
               "#{paint(:mayu_update_dim, "(#{format_duration(event[:duration])})")}"
           )
-          list(stream, "changed files", event[:changed], "~", :mayu_update_changed)
-          list(stream, "removed files", event[:removed], "-", :mayu_update_removed)
+          list(stream, "changed files", event[:changed]) { "#{paint(:mayu_update_changed, "~")} #{it}" }
+          list(stream, "removed files", event[:removed]) { paint(:mayu_update_removed, "- #{it}") }
 
           if completed
             format_modules(event, stream)
@@ -57,13 +62,13 @@ module Console
         private
 
         def format_modules(event, stream)
-          list(stream, "reloaded", event[:reloaded], "~", :mayu_update_changed)
-          list(stream, "reevaluated", event[:reevaluated], "*", :mayu_update_success)
-          list(stream, "removed modules", event[:removed_modules], "-", :mayu_update_removed)
+          list(stream, "reloaded", event[:reloaded]) { paint(:mayu_update_reloaded, "↻ #{it}") }
+          list(stream, "reevaluated", event[:reevaluated]) { paint(:mayu_update_dim, "* #{it}") }
+          list(stream, "removed modules", event[:removed_modules]) { paint(:mayu_update_removed, "- #{it}") }
 
           assets = event[:assets]
           if assets.values.any? { !it.empty? }
-            stream.puts "  assets:"
+            stream.puts "  #{paint(:mayu_update_dim, "assets:")}"
             assets[:added].each { stream.puts "    #{paint(:mayu_update_added, "+ #{it}")}" }
             assets[:changed].each { stream.puts "    #{paint(:mayu_update_changed, "~ #{it}")}" }
             assets[:removed].each { stream.puts "    #{paint(:mayu_update_removed, "- #{it}")}" }
@@ -78,18 +83,20 @@ module Console
         def format_errors(event, stream)
           event[:errors].each do |report|
             report = Mayu::HotReload::ErrorReport.new(**report)
-            text = Mayu::Build::ErrorReport.render(report, ansi: @terminal.colors?)
-            text.each_line do |line|
-              stream.puts(line.strip.empty? ? line.chomp : "  #{line.chomp}")
-            end
+            excerpt = Mayu::Build::ErrorReport.render_excerpt(report, ansi: @terminal.colors?)
+            summaries, frames = report.backtrace.partition { Mayu::Build::ErrorReport::HIDDEN_FRAMES.match?(it) }
+            lines = excerpt.lines(chomp: true) + backtrace_lines(frames, summary: summaries.first)
+            lines.each { |line| stream.puts(line.strip.empty? ? line : "  #{line}") }
           end
         end
 
-        def list(stream, label, values, marker, style)
+        # Each section has its own marker and colour, so what was edited can be
+        # told apart from what was reloaded because of it.
+        def list(stream, label, values)
           return if values.empty?
 
-          stream.puts "  #{label}:"
-          values.each { stream.puts "    #{paint(style, marker)} #{it}" }
+          stream.puts "  #{paint(:mayu_update_dim, "#{label}:")}"
+          values.each { stream.puts "    #{yield it}" }
         end
 
         def paint(style, text)

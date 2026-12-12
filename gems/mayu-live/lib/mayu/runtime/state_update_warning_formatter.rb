@@ -2,19 +2,22 @@
 
 require "console/output/terminal"
 
+require_relative "error_format"
+
 module Console
   module Terminal
     module Formatter
       class MayuStateUpdateDuringRender
+        include Mayu::Runtime::ErrorFormat
+
         KEY = :"mayu.state_update_during_render"
 
         def initialize(terminal)
           @terminal = terminal
           @terminal[:mayu_warning_title] ||= @terminal.style(:yellow, nil, :bold)
           @terminal[:mayu_warning_location] ||= @terminal.style(:magenta, nil, :bold)
-          @terminal[:mayu_warning_file] ||= @terminal.style(nil, nil, :bold)
           @terminal[:mayu_warning_dim] ||= @terminal.style(nil, nil, :faint)
-          @terminal[:mayu_warning_highlight] ||= @terminal.style(:yellow)
+          define_error_styles
         end
 
         def format(event, stream, verbose: false, width: 80)
@@ -24,22 +27,11 @@ module Console
               "#{paint(:mayu_warning_location, event[:location])}"
           )
 
-          event[:sources].each do |source|
-            stream.puts ""
-            stream.puts paint(:mayu_warning_file, source[:file])
-            source[:excerpts].each_with_index do |excerpt, index|
-              stream.puts "  #{paint(:mayu_warning_dim, "...")}" if index > 0
-              excerpt.each { |line| stream.puts format_line(line) }
-            end
-          end
+          excerpts = excerpt_lines(event[:sources], style: :mayu_warning_title)
+          ["", *excerpts].each { stream.puts it } unless excerpts.empty?
         end
 
         private
-
-        def format_line(line)
-          text = sprintf("%s %3d: %s", line[:highlight] ? ">" : " ", line[:line], line[:text])
-          line[:highlight] ? paint(:mayu_warning_highlight, text) : text
-        end
 
         def paint(style, text)
           "#{@terminal[style]}#{text}#{@terminal.reset}"

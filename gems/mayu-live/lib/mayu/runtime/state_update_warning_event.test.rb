@@ -48,8 +48,9 @@ class Mayu::Runtime::StateUpdateWarningEventTest < Minitest::Test
       output.string,
       "State update during render at app:/pages/demos/silent-haml/+page.haml:12"
     )
-    assert_includes(output.string, "    11:   @setup_runs = 0")
-    assert_includes(output.string, ">  12: - @setup_runs += 1")
+    assert_includes(output.string, "╭─[app:/pages/demos/silent-haml/+page.haml:12]")
+    assert_includes(output.string, "  11 │   @setup_runs = 0")
+    assert_includes(output.string, "> 12 │ - @setup_runs += 1")
   end
 
   def test_colours_the_warning_on_a_terminal

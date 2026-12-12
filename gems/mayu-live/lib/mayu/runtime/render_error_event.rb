@@ -42,7 +42,7 @@ module Mayu
           component: label_for(component, provider),
           error: error.class.name,
           message: error.message.to_s,
-          backtrace:,
+          backtrace: backtrace.map { Backtrace.short_frame(it, provider) },
           hidden_frames:,
           sources:,
           tree_path: tree_path.map { |node| tree_node(node, provider) },

@@ -16,9 +16,9 @@ module Mayu
     # build graph is noise and is dropped. Anything else is unexpected, and
     # keeps its backtrace.
     #
-    # Rendering goes through Klenod::Build::SourceExcerpt so the terminal block
-    # and the browser overlay are laid out by the same code that formats a
-    # SourceError's own message.
+    # Excerpts go through Klenod::Build::SourceExcerpt, the code that formats a
+    # SourceError's own message. Runtime::ErrorFormat draws render errors in the
+    # same layout.
     module ErrorReport
       HIDDEN_FRAMES = /\A\d+ more frames through the build\z/
 
@@ -33,19 +33,9 @@ module Mayu
         end
       end
 
+      # The report as text, for the error page.
       def self.render(report, ansi: true)
-        body =
-          ::Klenod::Build::SourceExcerpt.message(
-            module_id: report.file,
-            line: report.line,
-            column: report.column,
-            kind: report.type,
-            source: report.source,
-            message: report.detail,
-            hints: report.hints,
-            ansi:
-          )
-
+        body = render_excerpt(report, ansi:)
         return body if report.backtrace.empty?
 
         # Frames follow the report as "at" lines, like klenod's own reports.
@@ -55,6 +45,20 @@ module Mayu
             HIDDEN_FRAMES.match?(it) ? "  #{it}" : "  at #{it}"
           end
         [body, *frames].join("\n")
+      end
+
+      # The report without its backtrace.
+      def self.render_excerpt(report, ansi: true)
+        ::Klenod::Build::SourceExcerpt.message(
+          module_id: report.file,
+          line: report.line,
+          column: report.column,
+          kind: report.type,
+          source: report.source,
+          message: report.detail,
+          hints: report.hints,
+          ansi:
+        )
       end
 
       def self.from_source_error(error, module_id:)
@@ -94,6 +98,7 @@ module Mayu
       def self.from_unknown(error, module_id:, provider:)
         frames = error.respond_to?(:backtrace) ? Array(error.backtrace) : []
         app_frames, hidden = Mayu::Backtrace.split(frames)
+        app_frames.map! { Mayu::Backtrace.short_frame(it, provider) }
         app_frames << "#{hidden} more frames through the build" if hidden > 0
 
         line = app_line(frames, module_id, provider)

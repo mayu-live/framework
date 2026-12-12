@@ -993,7 +993,7 @@ class Mayu::SessionTest < Minitest::Test
       output.string,
       "State update during render at app:/pages/demos/silent-haml/+page.haml:#{setup_line}"
     )
-    assert_includes(output.string, "> %3d: - @setup_runs += 1" % setup_line)
+    assert_includes(output.string, "> #{setup_line} │ - @setup_runs += 1")
   ensure
     Console.logger = previous_logger
   end
@@ -1046,7 +1046,7 @@ class Mayu::SessionTest < Minitest::Test
 
       log = output.string
       assert_includes(log, "ArgumentError: wrapped: could not connect")
-      assert_includes(log, "/app/pages/+page.rb:6")
+      assert_includes(log, "at app:/pages/+page.rb:6:in")
       assert_match(/\d+ more frames through Mayu/, log)
       refute_includes(log, "/gems/")
       refute_includes(log, "virtual:/router.rb")
