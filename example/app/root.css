@@ -31,7 +31,7 @@
   --red: oklch(62% 0.2 20);
   --orange: oklch(78% 0.17 75);
   --yellow: oklch(90% 0.16 95);
-  --yellow-bright: oklch(96% 0.06 95);
+  --yellow-bright: light-dark(oklch(96% 0.06 95), oklch(32% 0.06 95));
   --green-dark: oklch(58% 0.15 150);
   --green: oklch(70% 0.18 150);
   --green-bright: light-dark(oklch(94% 0.07 150), oklch(30% 0.06 150));
