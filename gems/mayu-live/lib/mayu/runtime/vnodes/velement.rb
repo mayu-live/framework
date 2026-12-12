@@ -38,8 +38,15 @@ module Mayu
           children = element_children(descriptor)
           @descriptor = descriptor
           update_ref(@descriptor.ref)
-          @attributes.update(collector, @descriptor)
-          @children.update(collector, children)
+
+          # A select takes its value from its options, so they are patched first.
+          if tag_name == "select"
+            @children.update(collector, children)
+            @attributes.update(collector, @descriptor)
+          else
+            @attributes.update(collector, @descriptor)
+            @children.update(collector, children)
+          end
         end
 
         def start
@@ -185,6 +192,19 @@ module Mayu
           @node_name ||= tag_name.upcase.freeze
         end
 
+        # Whether this is the option that the `value` of its select names. HTML
+        # has no value attribute for selects: the option says it is selected.
+        def selected_by_select?
+          return false unless tag_name == "option"
+
+          select = parent_element
+          select = select.parent_element while select && select.tag_name != "select"
+          return false unless select
+
+          value = select.value_prop
+          !value.nil? && value.to_s == option_value
+        end
+
         # What DOMNestingValidation knows about this element and its element
         # ancestors. Nil inside the document head, whose tags VHead checks
         # where they were written.
@@ -201,7 +221,20 @@ module Mayu
             end
         end
 
+        protected
+
+        def parent_element = @parent&.closest(VElement)
+        def value_prop = @descriptor.props[:value]
+
         private
+
+        # An option without a value attribute has its text as its value.
+        def option_value
+          return value_prop.to_s unless value_prop.nil?
+
+          text = @descriptor.children.to_ary.flatten.select { it.is_a?(String) || it.is_a?(Numeric) }
+          text.join.split.join(" ")
+        end
 
         # Textareas have one text node, including when their default is empty.
         # The browser parses their content as text rather than child markup.
@@ -237,8 +270,6 @@ module Mayu
 
           @engine.warn_dom_nesting(closest(VComponent), message, tree_path:, invalid_tag:)
         end
-
-        def parent_element = @parent&.closest(VElement)
 
         def nesting_tag
           type = @descriptor.type

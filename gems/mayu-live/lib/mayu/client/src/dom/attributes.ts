@@ -23,6 +23,17 @@ export function setAttribute(
     return;
   }
 
+  // A select has no value attribute. Its default is on the options, which is
+  // what a form reset goes back to. Options that are added after this say
+  // themselves whether they are selected.
+  if (element instanceof HTMLSelectElement && name === "value") {
+    for (const option of element.options) {
+      option.defaultSelected = option.value === value;
+    }
+    element.value = value;
+    return;
+  }
+
   if (element instanceof HTMLInputElement) {
     switch (name) {
       case "value": {

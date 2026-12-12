@@ -227,6 +227,8 @@ module Mayu
             .each do |attr, value|
               next if value.nil?
               next if @parent.tag_name == "textarea" && %i[value initial_value].include?(attr)
+              # Written as `selected` on the option that has the value.
+              next if @parent.tag_name == "select" && attr == :value
 
               if attr == :style && value.is_a?(Hash)
                 value = InlineStyle.stringify(value)
@@ -250,6 +252,8 @@ module Mayu
               name = CGI.escape_html(attr.to_s.tr("_", "-"))
               out << format(' %s="%s"', name, rendered_value)
             end
+
+          out << ' selected="selected"' if @parent.selected_by_select? && !attributes[:selected]
         end
 
         def render_for_html

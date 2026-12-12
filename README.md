@@ -262,6 +262,20 @@ value preserves edits during unrelated renders. Removing `value:` retains the
 current value and releases server control. Choose one value source: `value:`,
 `initial_value:`, or nonempty text children. Textarea children must be text.
 
+### Select values
+
+Set `value:` on the select to choose an option, instead of `selected:` on the
+option:
+
+```haml
+%select{value: @size, onchange: handle_change}
+  %option{value: "s"} Small
+  %option{value: "m"} Medium
+```
+
+A changed `value:` updates both the current choice and the one that resetting the
+form restores. An unchanged value keeps the user's choice during other renders.
+
 ### Document navigation
 
 Same-origin links normally navigate within the live session. To make a real HTTP

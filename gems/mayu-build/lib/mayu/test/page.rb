@@ -324,7 +324,7 @@ module Mayu
         in Mayu::Runtime::Commands::SetTextContent[id:, content:]
           fetch_node!(id).content = content.to_s
         in Mayu::Runtime::Commands::SetAttribute[id:, name:, value:]
-          fetch_node!(id)[normalize_attribute_name(name)] = value.to_s
+          set_attribute(fetch_node!(id), normalize_attribute_name(name), value.to_s)
         in Mayu::Runtime::Commands::RemoveAttribute[id:, name:]
           fetch_node!(id).remove_attribute(normalize_attribute_name(name))
         in Mayu::Runtime::Commands::SetListener[id:, name:, listener_id:]
@@ -359,6 +359,19 @@ module Mayu
           @engine.browser_reply(id, @prompt_answer)
         else
           nil
+        end
+      end
+
+      # Like the browser runtime, which puts the value of a select on its options.
+      def set_attribute(node, name, value)
+        return node[name] = value unless node.name == "select" && name == "value"
+
+        node.css("option").each do |option|
+          if (option["value"] || option.text.strip) == value
+            option["selected"] = "selected"
+          else
+            option.remove_attribute("selected")
+          end
         end
       end
 
