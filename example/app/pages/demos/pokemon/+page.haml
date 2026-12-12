@@ -3,10 +3,10 @@
   Link = import("/components/UI/Link")
   Input = import("/components/Form/Input")
   Pagination = import("./Pagination")
+  PokemonImages = import("/lib/PokemonImages")
 
   PER_PAGE_OPTIONS = [24, 48, 96]
   API_URL = "https://pokeapi.co/api/v2/pokemon"
-  SPRITE_URL = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/%d.png"
 
   def initialize
     # What is on screen: the request it answers, the Pokémon and the total.
@@ -125,7 +125,7 @@
   .grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(8.5em, 1fr));
-    gap: 0.75em;
+    gap: 1em;
     list-style-type: none;
     margin: 0;
     padding: 0;
@@ -134,25 +134,27 @@
   .pokemon {
     display: grid;
     justify-items: center;
-    padding: 0.5em;
-    border: 1px solid var(--border);
     border-radius: var(--radius);
-    background: var(--surface-raised);
-    box-shadow: var(--shadow);
     text-decoration: none;
     color: var(--text);
-    transition: transform 150ms, border-color 150ms;
 
-    &:hover {
-      transform: translateY(-2px);
-      border-color: var(--accent);
+    &:hover img {
+      transform: scale(1.08);
+    }
+
+    &:hover .name {
+      color: var(--link-color);
     }
   }
 
   .pokemon img {
-    width: 96px;
-    height: 96px;
-    image-rendering: pixelated;
+    width: 100%;
+    max-width: 8em;
+    height: auto;
+    aspect-ratio: 1;
+    margin-bottom: 0.5em;
+    object-fit: contain;
+    transition: transform 150ms;
   }
 
   .id {
@@ -161,8 +163,15 @@
     color: var(--text-muted);
   }
 
+  /* Always two lines tall, so the list has the same height on every page. */
   .name {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    height: 2lh;
     font-weight: bold;
+    line-height: 1.3;
     text-align: center;
   }
 
@@ -212,7 +221,7 @@
         - entry => { id:, name: }
         %li[id]
           %a.pokemon(href="/demos/pokemon/#{id}")
-            %img(alt="" loading="lazy" width=96 height=96){src: format(SPRITE_URL, id)}
+            %img(alt="" loading="lazy" width=128 height=128){src: PokemonImages.url(id)}
             %span.id= "##{id.to_s.rjust(4, "0")}"
             %span.name= display_name(name)
 
