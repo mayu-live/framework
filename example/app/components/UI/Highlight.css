@@ -6,7 +6,7 @@
 }
 .highlight {
   padding: 0;
-  margin: 1em;
+  margin: 0;
   display: block;
   font-family: var(--font-mono);
   font-size: 1em;

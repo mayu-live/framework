@@ -2,13 +2,12 @@
   Highlight = import("./Highlight")
 
 - highlight_props = $*.except(:language, :flush, :filename, :class)
-- highlight_style = {margin: 0} if $flush
 
 .card{ class: [$class, $flush && :flush] }
   = if $filename
     .filename= $filename
   %pre
-    %Highlight(language=$language style=highlight_style){**highlight_props}
+    %Highlight(language=$language){**highlight_props}
       %slot
 
 :css
