@@ -66,6 +66,13 @@
     reset_game
   end
 
+  def handle_play_again
+    return unless @game_over
+
+    reset_game
+    @running = true
+  end
+
   def handle_turn_up
     queue_direction(0, -1)
   end
@@ -96,6 +103,8 @@
       handle_turn_right
     when " "
       handle_toggle_running
+    when "Enter"
+      handle_play_again
     end
   end
 
@@ -178,7 +187,9 @@
       - is_food = (x == food_x && y == food_y)
       %Cell[key]{snake: is_snake, head: is_head, food: is_food}
   = if @game_over
-    %p.game-over Game over
+    %p.game-over
+      Game over
+      %span.hint Press Enter to play again
 
 :css
   .controls {
@@ -202,9 +213,23 @@
     translate: -50% -50%;
     color: light-dark(oklch(57% 0.22 20), oklch(72% 0.18 20));
     font-weight: 700;
-    font-size: 4em;
+    font-size: min(4rem, 14cqi);
+    line-height: 1.2;
+    text-align: center;
+    white-space: nowrap;
     margin: 0;
     filter: drop-shadow(0 0 0.2em light-dark(oklch(100% 0 0 / 65%), oklch(0% 0 0 / 75%)));
+  }
+
+  .hint {
+    display: block;
+    width: fit-content;
+    margin: 0.25rem auto 0;
+    padding: 0.25rem 0.75rem;
+    border-radius: 999px;
+    background: var(--surface-raised);
+    color: var(--text);
+    font-size: 0.875rem;
   }
 
   .grid {
@@ -222,6 +247,7 @@
     user-select: none;
     border-radius: var(--radius-sm);
     contain: paint;
+    container-type: inline-size;
     overflow: hidden;
     box-shadow: var(--shadow-lg);
 
