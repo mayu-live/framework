@@ -1,4 +1,5 @@
 :ruby
+  Icon = import("/components/UI/Icon/Icon")
   PokemonDetails = import("./PokemonDetails")
 
   SPRITE_URL = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/%d.png"
@@ -73,17 +74,19 @@
 
 %article
   %nav(aria-label="Pokédex navigation")
-    %a(href="/demos/pokemon") ← All Pokémon
+    %a(href="/demos/pokemon")
+      %Icon(name="chevron-left")
+      All Pokémon
     .steps
       = if id > 1 && id != FIRST_FORM
         %a.step.prev(rel="prev"){href: "/demos/pokemon/#{id - 1}"}
-          ←
+          %Icon(name="chevron-left")
           %img(alt="" width=40 height=40){src: format(SPRITE_URL, id - 1)}
           = number(id - 1)
       = if id != LAST_SPECIES
         %a.step.next(rel="next"){href: "/demos/pokemon/#{id + 1}"}
           = number(id + 1)
           %img(alt="" width=40 height=40){src: format(SPRITE_URL, id + 1)}
-          →
+          %Icon(name="chevron-right")
 
   %PokemonDetails(id=id)

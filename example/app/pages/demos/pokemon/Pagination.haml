@@ -1,16 +1,23 @@
 :ruby
+  Icon = import("/components/UI/Icon/Icon")
+
   # Page numbers to show, with :gap where pages are left out. The first and
-  # last page are always included, and a gap never hides a single page.
+  # last page are always included, and a gap never hides a single page. The
+  # number of items is the same on every page, so the links stay in place.
   def pagination_items(page:, total_pages:, window_size: 5)
-    return (1..total_pages).to_a if total_pages <= window_size + 2
+    length = window_size + 4
+    return (1..total_pages).to_a if total_pages <= length
 
-    first = (page - window_size / 2).clamp(2, total_pages - window_size)
-    last = first + window_size - 1
+    at_the_ends = length - 2
+    half = window_size / 2
 
-    before = (first == 3) ? [2] : (first > 3) ? [:gap] : []
-    after = (last == total_pages - 2) ? [total_pages - 1] : (last < total_pages - 2) ? [:gap] : []
-
-    [1, *before, *first..last, *after, total_pages]
+    if page <= at_the_ends - half
+      [*1..at_the_ends, :gap, total_pages]
+    elsif page > total_pages - at_the_ends + half
+      [1, :gap, *(total_pages - at_the_ends + 1)..total_pages]
+    else
+      [1, :gap, *(page - half)..(page + half), :gap, total_pages]
+    end
   end
 
   def href(page)
@@ -29,37 +36,46 @@
   last_index = [$page * $per_page, $total].min
 
 %nav(aria-label="Pagination")
-  %p.summary
-    = if $total.zero?
-      Nothing to show
-    = else
-      Showing #{first_index}–#{last_index} of #{$total}
-
-  %ul.pages
-    %li
-      = if $page > 1
-        %a.step{href: href($page - 1), rel: "prev"} ← Previous
+  .bar
+    %p.summary
+      = if $total.zero?
+        Nothing to show
       = else
-        %span.step(aria-disabled="true") ← Previous
+        Showing #{first_index}–#{last_index} of #{$total}
 
-    = items.each_with_index.map do |item, index|
-      = if item == :gap
-        %li.gap["gap-#{index}"] …
-      = else
-        %li[item]
-          %a.page{
-            href: href(item),
-            aria: { current: $page == item && "page" }
-          }= item
+    %ul.pages
+      %li
+        = if $page > 1
+          %a.step{href: href($page - 1), rel: "prev"}
+            %Icon(name="chevron-left")
+            %span.label Previous
+        = else
+          %span.step(aria-disabled="true")
+            %Icon(name="chevron-left")
+            %span.label Previous
 
-    %li
-      = if $page < $total_pages
-        %a.step{href: href($page + 1), rel: "next"} Next →
-      = else
-        %span.step(aria-disabled="true") Next →
+      = items.each_with_index.map do |item, index|
+        = if item == :gap
+          %li.gap["gap-#{index}"] …
+        = else
+          %li[item]
+            %a.page{
+              href: href(item),
+              aria: { current: $page == item && "page" }
+            }= item
 
-  %label.per-page
-    Per page
-    %select(value=$per_page onchange=$on_change_per_page)
-      = $per_page_options.map do |value|
-        %option[value](value=value)= value
+      %li
+        = if $page < $total_pages
+          %a.step{href: href($page + 1), rel: "next"}
+            %span.label Next
+            %Icon(name="chevron-right")
+        = else
+          %span.step(aria-disabled="true")
+            %span.label Next
+            %Icon(name="chevron-right")
+
+    %label.per-page
+      Per page
+      %select(value=$per_page onchange=$on_change_per_page)
+        = $per_page_options.map do |value|
+          %option[value](value=value)= value

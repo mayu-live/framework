@@ -1,25 +1,42 @@
 nav {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5em 1.5em;
+  container-type: inline-size;
   margin: 1em 0;
+}
+
+/* The sides are equally wide, so the page links are always in the middle.
+   When the summary doesn't fit beside them, they get a row of their own. */
+.bar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 0.5em 1em;
+
+  @container (width < 59.5rem) {
+    grid-template-columns: 1fr auto;
+  }
 }
 
 .summary {
   margin: 0;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
 
 .pages {
   list-style-type: none;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0.25em;
+  justify-content: center;
+  gap: 0.15em;
   padding: 0;
   margin: 0;
+  font-variant-numeric: tabular-nums;
+
+  @container (width < 59.5rem) {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
 }
 
 .gap {
@@ -36,9 +53,48 @@ nav {
   transition: background 150ms;
 }
 
+.step {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+}
+
 .page {
-  min-width: 2.25em;
+  width: 2em;
+  padding-inline: 0;
   text-align: center;
+}
+
+/* Phones have room for the arrows only, and everything shares the width. */
+@container (width < 34rem) {
+  .bar {
+    font-size: 0.85em;
+  }
+
+  .pages {
+    gap: 0;
+    font-size: 1rem;
+  }
+
+  .pages li {
+    flex: 1;
+  }
+
+  .page,
+  .step {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+    padding-inline: 0;
+  }
+
+  .label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }
 
 a.page,
@@ -65,17 +121,39 @@ a.page[aria-current="page"] {
 }
 
 .per-page {
+  justify-self: end;
   display: flex;
   align-items: center;
   gap: 0.5em;
   white-space: nowrap;
 }
 
+/* Looks like text. Clicking the number opens the options. */
 select {
+  appearance: none;
+  field-sizing: content;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--blue);
   font: inherit;
-  padding: 0.3em 0.5em;
-  color: var(--text);
+  font-weight: bold;
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 0.25em;
+
+  &:hover {
+    text-decoration-style: solid;
+  }
+
+  &:focus-visible {
+    outline: 2px solid currentcolor;
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+}
+
+option {
   background: var(--surface-raised);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
+  color: var(--text);
 }

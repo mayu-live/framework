@@ -5,10 +5,13 @@
   Pagination = import("./Pagination")
 
   PER_PAGE_OPTIONS = [24, 48, 96]
+  API_URL = "https://pokeapi.co/api/v2/pokemon"
   SPRITE_URL = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/%d.png"
 
   def initialize
-    @pokemon = nil
+    # What is on screen: the request it answers, the Pokémon and the total.
+    @shown = nil
+    @all_pokemon = nil
     @error = nil
     # The search field is uncontrolled, so re-renders never overwrite what
     # the user is typing. Only the initial value comes from the URL.
@@ -17,16 +20,72 @@
 
   def mount
     sleep 1
-
-    res = fetch("https://pokeapi.co/api/v2/pokemon?limit=100000&offset=0")
-
-    @pokemon =
-      res.json(symbolize_names: true).fetch(:results).map do |result|
-        { id: result[:url].split("/").last.to_i, name: result[:name] }
-      end
-  rescue => e
-    @error = e.message
+    load
   end
+
+  # The current page stays on screen until the next one has loaded.
+  def did_update(prev_props)
+    load if request(prev_props[:query]) != request
+  end
+
+  # What the URL asks for.
+  def request(query = $query)
+    per_page = query[:per_page].to_i
+
+    {
+      q: query[:q].to_s.strip.downcase,
+      per_page: PER_PAGE_OPTIONS.include?(per_page) ? per_page : PER_PAGE_OPTIONS.first,
+      page: [query[:page].to_i, 1].max,
+    }
+  end
+
+  def load
+    requested = request
+    result = requested[:q].empty? ? fetch_page(**requested.except(:q)) : search(**requested)
+    # The visitor may have moved on to another page in the meantime.
+    return if requested != request
+
+    @error = nil
+    @shown = { **requested, **result }
+  rescue => e
+    @error = e.message if requested == request
+  end
+
+  def fetch_page(page:, per_page:)
+    result = fetch_pokemon(limit: per_page, offset: (page - 1) * per_page)
+    last_page = total_pages(result[:total], per_page)
+    return fetch_page(page: last_page, per_page:) if page > last_page
+
+    { **result, page: }
+  end
+
+  # PokéAPI can't search, so this needs the names of all Pokémon. They are
+  # fetched by the first search and kept for the next ones.
+  def search(q:, page:, per_page:)
+    @all_pokemon ||= fetch_pokemon(limit: 100_000, offset: 0)[:pokemon]
+
+    matches =
+      if q.match?(/\A\d+\z/)
+        @all_pokemon.select { it[:id] == q.to_i }
+      else
+        @all_pokemon.select { it[:name].include?(q) }
+      end
+
+    page = [page, total_pages(matches.length, per_page)].min
+    { pokemon: matches.slice((page - 1) * per_page, per_page), total: matches.length, page: }
+  end
+
+  def fetch_pokemon(limit:, offset:)
+    res = fetch("#{API_URL}?#{URI.encode_www_form(limit:, offset:)}")
+    raise "Could not load Pokémon: #{res.status}" unless res.ok?
+
+    res.json(symbolize_names: true) => { count:, results: }
+    pokemon = results.map { { id: it[:url].split("/").last.to_i, name: it[:name] } }
+    { pokemon:, total: count }
+  end
+
+  def total_pages(total, per_page) =
+    [total.ceildiv(per_page), 1].max
 
   def handle_search(e)
     e => { target: { value: } }
@@ -36,24 +95,16 @@
 
   def handle_set_per_page(e)
     e => { target: { value: } }
-    # Start over on the first page with the new page size.
-    navigate_with(per_page: value.to_i, page: nil)
+    per_page = value.to_i
+    # Go to the page that has the first Pokémon on screen.
+    first_index = (@shown[:page] - 1) * @shown[:per_page]
+    navigate_with(per_page:, page: first_index / per_page + 1)
   end
 
   def navigate_with(**changes)
     params = { q: $query[:q], per_page: $query[:per_page], **changes }
     params = params.reject { |_key, value| value.to_s.empty? }
     browser.navigate("?#{URI.encode_www_form(params)}", replace: true)
-  end
-
-  def search(pokemon, query)
-    return pokemon if query.empty?
-
-    if query.match?(/\A\d+\z/)
-      pokemon.select { it[:id] == query.to_i }
-    else
-      pokemon.select { it[:name].include?(query) }
-    end
   end
 
   def display_name(name) =
@@ -125,7 +176,7 @@
 - return if @error
   %p Error: #{@error}
 
-- return unless @pokemon
+- return unless @shown
   %div
     %p
       Loading Pokémon from
@@ -134,22 +185,15 @@
     %Spinner
 
 :ruby
-  query = $query[:q].to_s.strip.downcase
-  matches = search(@pokemon, query)
-
-  per_page = $query[:per_page].to_i
-  per_page = PER_PAGE_OPTIONS.first unless PER_PAGE_OPTIONS.include?(per_page)
-  total_pages = [(matches.length / per_page.to_f).ceil, 1].max
-  page = $query[:page].to_i.clamp(1, total_pages)
-  matches_on_this_page = matches.slice((page - 1) * per_page, per_page) || []
+  @shown => { q:, page:, per_page:, pokemon:, total: }
 
   pagination = {
     page:,
     per_page:,
     per_page_options: PER_PAGE_OPTIONS,
-    total: matches.length,
-    total_pages:,
-    link_params: { q: query.empty? ? nil : query },
+    total:,
+    total_pages: total_pages(total, per_page),
+    link_params: { q: q.empty? ? nil : q },
     window_size: 5,
   }
 
@@ -160,15 +204,16 @@
 
   %Pagination(on_change_per_page=handle_set_per_page){**pagination}
 
-  = if matches.empty?
-    %p.empty No Pokémon match “#{query}”.
+  = if pokemon.empty?
+    %p.empty No Pokémon match “#{q}”.
   = else
     %ul.grid
-      = matches_on_this_page.map do |pokemon|
-        %li[pokemon[:id]]
-          %a.pokemon(href="/demos/pokemon/#{pokemon[:id]}")
-            %img(alt="" loading="lazy" width=96 height=96){src: format(SPRITE_URL, pokemon[:id])}
-            %span.id= "##{pokemon[:id].to_s.rjust(4, "0")}"
-            %span.name= display_name(pokemon[:name])
+      = pokemon.map do |entry|
+        - entry => { id:, name: }
+        %li[id]
+          %a.pokemon(href="/demos/pokemon/#{id}")
+            %img(alt="" loading="lazy" width=96 height=96){src: format(SPRITE_URL, id)}
+            %span.id= "##{id.to_s.rjust(4, "0")}"
+            %span.name= display_name(name)
 
   %Pagination(on_change_per_page=handle_set_per_page){**pagination}

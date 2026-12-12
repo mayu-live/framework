@@ -1,5 +1,17 @@
+:ruby
+  Icon = import("/components/UI/Icon/Icon")
+
 %article
   %h2 No such Pokémon
   %p There is no Pokémon at #{$path}. Every Pokédex number is a positive integer.
   %p
-    %a(href="/demos/pokemon") ← All Pokémon
+    %a(href="/demos/pokemon")
+      %Icon(name="chevron-left")
+      All Pokémon
+
+:css
+  a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25em;
+  }
