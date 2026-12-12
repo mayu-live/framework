@@ -1,0 +1,75 @@
+:ruby
+  # Draws a count and how far it is from breaking. The slot is for buttons.
+
+  LIMIT = 5
+
+.counter
+  %output= $count
+  .steps(aria-hidden="true")
+    = (1..LIMIT + 1).map do |step|
+      .step[step]{class: [step <= $count && :filled, step > LIMIT && :breaks]}
+  .buttons
+    %slot
+
+:css
+  .counter {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 1rem 1.25rem;
+    padding: 1.25rem;
+    background: var(--surface-raised);
+    border: var(--thin-border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+  }
+
+  output {
+    min-width: 1ch;
+    font-family: var(--font-heading);
+    font-size: 3rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+  }
+
+  .steps {
+    display: flex;
+    gap: 0.25rem;
+  }
+
+  .step {
+    flex: 1;
+    height: 0.75rem;
+    border-radius: 0.2rem;
+    background: var(--border);
+    transition: background 150ms;
+  }
+
+  .step.filled {
+    background: var(--accent);
+  }
+
+  /* The step that the counter never gets to. */
+  .step.breaks {
+    background: repeating-linear-gradient(
+      -45deg,
+      var(--red) 0 0.2rem,
+      transparent 0.2rem 0.4rem
+    );
+    outline: 1px solid var(--red);
+    outline-offset: -1px;
+  }
+
+  .buttons {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .step {
+      transition: none;
+    }
+  }

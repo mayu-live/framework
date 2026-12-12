@@ -1,8 +1,22 @@
 :ruby
   Heading = import("/components/Layout/Heading")
-  CallbackException = import("./CallbackException")
-  ErrorBoundaryExample = import("./ErrorBoundaryExample")
-  UnhandledRenderException = import("./UnhandledRenderException")
+  HighlightedCodeBlock = import("/components/UI/HighlightedCodeBlock")
+  CallbackCounter = import("./CallbackCounter")
+  ErrorBoundary = import("./ErrorBoundary")
+  OverlayPreview = import("./OverlayPreview")
+  RenderCounter = import("./RenderCounter")
+
+  CallbackOverlay = import("./callback-overlay.png?width=480,960,1790&format=webp&quality=85")
+  RenderOverlay = import("./render-overlay.png?width=480,960,1790&format=webp&quality=85")
+
+  # The server only sends the error overlay in development, see
+  # render_exceptions in mayu.toml.
+  PRODUCTION = ENV["MAYU_ENV"] == "production"
+
+  # The styles are left out, they have nothing to do with exceptions.
+  SOURCES = %w[CallbackCounter.haml RenderCounter.haml ErrorBoundary.haml].to_h do |filename|
+    [filename, File.read(File.join(__dir__, filename)).split("\n:css\n").first.strip]
+  end.freeze
 
 %head
   %title Exceptions
@@ -10,18 +24,84 @@
 %article
   %Heading(level=2) Exceptions
   %p
-    Callback errors and render errors follow different paths. Callback errors
-    are reported by the runtime, while render errors can be recovered by the
-    nearest parent error boundary. Without a boundary, a render error reaches
-    the document and is reported like a callback error.
+    None of these counters can go above 5. Press Increment until one breaks to
+    see what happens to the exception.
+  %p
+    An exception that nothing catches is written to the server log. In
+    development, it also opens an overlay with the source, the component path
+    and the backtrace.
 
-  .examples
-    %CallbackException
-    %ErrorBoundaryExample
-    %UnhandledRenderException
+  %section
+    %Heading(level=3) In a callback
+    %p
+      The click handler raises before it changes the count, so the counter
+      stays at 5 and the page keeps working.
+    .example
+      .counters
+        %CallbackCounter
+        = if PRODUCTION
+          %OverlayPreview(id="callback-overlay" image=CallbackOverlay alt="The error overlay for an exception in a callback")
+      %HighlightedCodeBlock(language="haml" filename="CallbackCounter.haml")
+        = SOURCES.fetch("CallbackCounter.haml")
+
+  %section
+    %Heading(level=3) While rendering
+    %p
+      This count does become 6, but the template raises when it renders that.
+      The page keeps showing the last render that worked, until you press
+      Reset.
+    .example
+      .counters
+        %RenderCounter
+        = if PRODUCTION
+          %OverlayPreview(id="render-overlay" image=RenderOverlay alt="The error overlay for an exception while rendering")
+      %HighlightedCodeBlock(language="haml" filename="RenderCounter.haml")
+        = SOURCES.fetch("RenderCounter.haml")
+
+  %section
+    %Heading(level=3) Inside an error boundary
+    %p
+      A component that defines
+      %code<> handle_error
+      catches exceptions from rendering the components below it, but not from
+      their callbacks. These are two of the counter above, each in its own
+      boundary, so when one breaks the other keeps its count.
+    .example
+      .counters
+        %ErrorBoundary
+          %RenderCounter
+        %ErrorBoundary
+          %RenderCounter
+      %HighlightedCodeBlock(language="haml" filename="ErrorBoundary.haml")
+        = SOURCES.fetch("ErrorBoundary.haml")
 
 :css
-  .examples {
+  section {
+    margin-top: 3rem;
+    container-type: inline-size;
+  }
+
+  .example {
     display: grid;
-    gap: 1.5rem;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: 1rem;
+    margin-top: 1.25rem;
+  }
+
+  .counters {
+    display: grid;
+    gap: 1rem;
+  }
+
+  @container (width > 42rem) {
+    .example {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    }
+
+    /* Stays in view next to a source that is longer than the window. */
+    .counters {
+      position: sticky;
+      top: calc(var(--header-height) + 1rem);
+    }
   }

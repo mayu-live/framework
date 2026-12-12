@@ -751,9 +751,9 @@ class Mayu::SessionTest < Minitest::Test
     session = Mayu::Session.new(environment: env, request_info: request_info)
     html = session.render
 
-    assert_includes(html, "Callback exception")
-    assert_includes(html, "Render exception")
-    assert_includes(html, "The child is rendering normally")
+    assert_includes(html, "In a callback")
+    assert_includes(html, "While rendering")
+    assert_includes(html, "Inside an error boundary")
     refute_empty(session.listener_commands)
   end
 

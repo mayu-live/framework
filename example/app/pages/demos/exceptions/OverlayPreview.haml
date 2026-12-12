@@ -1,0 +1,60 @@
+:ruby
+  # A picture of the error overlay, for production where it is turned off.
+
+  Dialog = import("/components/UI/Dialog")
+  DialogButton = import("/components/UI/DialogButton")
+  Picture = import("/components/UI/Picture")
+
+%figure
+  %DialogButton.thumbnail(dialog=$id title="Show the overlay in full size")
+    %Picture(lazy image=$image alt=$alt sizes="(width < 48rem) 100vw, 24rem")
+  %figcaption
+    The error overlay is disabled in production mode. In development mode, it
+    opens after five clicks.
+%Dialog.full(id=$id)
+  %button.close(type="button" command="close" commandfor=$id title="Close")
+    %Picture(lazy image=$image alt=$alt sizes="(width < 60rem) 100vw, 56rem")
+
+:css
+  figure {
+    margin: 0;
+  }
+
+  figcaption {
+    margin-top: 0.5rem;
+    color: var(--text-muted);
+    font-size: 0.875em;
+  }
+
+  .thumbnail,
+  .close {
+    display: block;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+  }
+
+  .thumbnail {
+    cursor: zoom-in;
+    box-shadow: var(--shadow-lg);
+  }
+
+  .close {
+    cursor: zoom-out;
+  }
+
+  .thumbnail:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* Doubled to win over the styles in Dialog, whichever loads last. */
+  .full.full {
+    max-width: min(56rem, calc(100vw - 2rem));
+    padding: 0;
+    border: 0;
+    background: none;
+  }

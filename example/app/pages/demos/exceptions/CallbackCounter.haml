@@ -1,0 +1,18 @@
+:ruby
+  Button = import("/components/Form/Button")
+  Counter = import("./Counter")
+
+  def initialize =
+    @count = 0
+
+  def handle_increment
+    raise "Error inside a callback" if @count >= 5
+    @count += 1
+  end
+
+  def handle_reset =
+    @count = 0
+
+%Counter(count=@count)
+  %Button(onclick=handle_increment) Increment
+  %Button(onclick=handle_reset) Reset

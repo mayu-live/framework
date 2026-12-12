@@ -1,0 +1,40 @@
+:ruby
+  # Usage:
+  #
+  #   %ErrorBoundary
+  #     %ComponentThatMightFail
+
+  Button = import("/components/Form/Button")
+
+  def initialize =
+    @error = nil
+
+  # Called when a component below raises while rendering.
+  # Returning true renders this component again.
+  def handle_error(error)
+    @error = error.message
+    true
+  end
+
+  def handle_retry =
+    @error = nil
+
+= if @error
+  .fallback(role="alert")
+    %strong This part of the page broke
+    %span= @error
+    %Button(onclick=handle_retry) Try again
+= else
+  %slot
+
+:css
+  .fallback {
+    display: grid;
+    justify-items: start;
+    align-content: center;
+    gap: 0.4rem;
+    padding: 1.25rem;
+    background: var(--red-bright);
+    border: 1px dashed var(--red);
+    border-radius: var(--radius);
+  }
