@@ -1,0 +1,9 @@
+title = "Carrito"
+empty = "Tu carrito está vacío."
+
+[actions]
+add = "Agregar al carrito"
+
+[items]
+one = "Tienes %{count} bicicleta en el carrito."
+other = "Tienes %{count} bicicletas en el carrito."

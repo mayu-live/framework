@@ -1,0 +1,10 @@
+title = "Cesta"
+empty = "Tu cesta está vacía."
+
+[actions]
+add = "Añadir a la cesta"
+remove = "Quitar una"
+
+[items]
+one = "Tienes %{count} bicicleta en la cesta."
+other = "Tienes %{count} bicicletas en la cesta."

@@ -1,0 +1,10 @@
+title = "Cart"
+empty = "Your cart is empty."
+
+[actions]
+add = "Add to cart"
+remove = "Remove one"
+
+[items]
+one = "You have %{count} bicycle in your cart."
+other = "You have %{count} bicycles in your cart."

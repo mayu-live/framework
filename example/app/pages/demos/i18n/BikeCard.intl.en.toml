@@ -1,0 +1,15 @@
+name = "City bicycle"
+description = "A comfortable bicycle for everyday trips."
+delivery = "Delivery"
+
+[color]
+label = "Color"
+value = "Gray"
+
+[frame]
+label = "Frame"
+value = "Aluminum"
+
+[tires]
+label = "Tires"
+value = "Puncture-resistant"

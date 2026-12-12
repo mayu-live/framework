@@ -1,0 +1,15 @@
+name = "Stadscykel"
+description = "En bekväm cykel för vardagens resor."
+delivery = "Leverans"
+
+[color]
+label = "Färg"
+value = "Grå"
+
+[frame]
+label = "Ram"
+value = "Aluminium"
+
+[tires]
+label = "Däck"
+value = "Punkteringssäkra"

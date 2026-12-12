@@ -1,0 +1,52 @@
+:ruby
+  Card = import("/components/UI/Card")
+  Heading = import("/components/Layout/Heading")
+  IntlTime = import("/components/IntlTime.tsx")
+  I18n = import("/lib/I18n")
+
+  # Noon UTC is the same day in nearly every time zone.
+  DELIVERY = "2027-03-04T12:00:00Z"
+
+  def t(key, **) = I18n.translate(Translations, @@locale, key, **)
+
+%Card.card
+  %Heading(level=3)= t("name")
+  %p= t("description")
+  %dl
+    = %w[color frame tires].map do |detail|
+      %div[detail]
+        %dt= t("#{detail}.label")
+        %dd= t("#{detail}.value")
+    %div
+      %dt= t("delivery")
+      %dd
+        %IntlTime(lang=@@locale time=DELIVERY date_style="long")
+
+:css
+  .card {
+    align-content: start;
+    gap: .75rem;
+    padding: 1.25rem;
+  }
+
+  Heading, p, dl, dd {
+    margin: 0;
+  }
+
+  dl {
+    display: grid;
+    gap: .5rem;
+  }
+
+  dl > div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 1rem;
+    padding-top: .5rem;
+    border-top: var(--thin-border);
+  }
+
+  dt {
+    color: var(--text-muted);
+  }

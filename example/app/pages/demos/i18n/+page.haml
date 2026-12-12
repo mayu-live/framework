@@ -1,13 +1,102 @@
 :ruby
   Heading = import("/components/Layout/Heading")
+  HighlightedCodeBlock = import("/components/UI/HighlightedCodeBlock")
+  Select = import("/components/Form/Select")
+  I18n = import("/lib/I18n")
+  BikeCard = import("./BikeCard")
+  Cart = import("./Cart")
 
-  def t(_key)
-    "TODO: Implement me"
+  LOCALES = {
+    "en-US" => "English (US)",
+    "en-GB" => "English (UK)",
+    "es-ES" => "Español (España)",
+    "es-MX" => "Español (México)",
+    "sv-SE" => "Svenska"
+  }.freeze
+
+  # The files behind BikeCard::Translations, by locale.
+  SOURCES = Dir[File.join(__dir__, "BikeCard.intl.*.toml")].to_h do |path|
+    [File.basename(path)[/\.intl\.(.+)\.toml\z/, 1], File.read(path)]
+  end.freeze
+
+  HELPER_SOURCE = <<~'RUBY'
+    def t(key, **) = I18n.translate(Translations, @@locale, key, **)
+  RUBY
+
+  def initialize
+    @locale = LOCALES.keys.first
+  end
+
+  def handle_set_locale(e)
+    value = e.dig(:currentTarget, :value)
+    @locale = value if LOCALES.key?(value)
   end
 
 %head
-  %title i18n
+  %title Internationalization
 
 %article
-  %Heading(level=2)= t(:title)
-  %slot
+  %Heading(level=2) Internationalization
+
+  %p
+    A component's translations live in TOML files next to it, one for each
+    language or region. Pick a language to see both components below change.
+
+  %Select(label="Language" onchange=handle_set_locale value=@locale){aria: { label: "Language" }}
+    = LOCALES.map do |locale, name|
+      %option[locale](value=locale lang=locale)= name
+
+  .example(lang=@locale)
+    = H.context(locale: @locale) do
+      %BikeCard
+      %Cart
+
+  %Heading(level=3) Translation files
+
+  %p
+    Text is looked up in
+    = I18n.lookup_order(@locale).map.with_index do |locale, i|
+      = unless i.zero?
+        = ", then "
+      %code[locale]<= locale
+    \. A regional file only contains what differs from its language, and
+    English fills in whatever is missing. These are the files that
+    %code<> BikeCard.haml
+    uses for
+    %strong<= LOCALES.fetch(@locale)
+    \:
+
+  .sources
+    = I18n.lookup_order(@locale).select { SOURCES.key?(it) }.map do |locale|
+      %HighlightedCodeBlock[locale](language="toml" filename="BikeCard.intl.#{locale}.toml")
+        = SOURCES.fetch(locale)
+
+  %Heading(level=3) Looking up text
+
+  %p
+    The files become a
+    %code<> Translations
+    constant in the component. The page provides the chosen locale with
+    %code< H.context(locale:)
+    , and each component has a helper that reads both:
+
+  %HighlightedCodeBlock(language="ruby")= HELPER_SOURCE
+
+  %p
+    %code> I18n
+    is a small module in this app, in
+    %code< app/lib/I18n.rb
+    \. It also fills in values and picks plural forms. The delivery date is
+    formatted by the browser.
+
+:css
+  .example,
+  .sources {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+    gap: 1rem;
+  }
+
+  .sources {
+    align-items: start;
+  }

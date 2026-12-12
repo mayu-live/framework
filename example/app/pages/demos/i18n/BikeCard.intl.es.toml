@@ -1,0 +1,15 @@
+name = "Bicicleta urbana"
+description = "Una bicicleta cómoda para el día a día."
+delivery = "Entrega"
+
+[color]
+label = "Color"
+value = "Gris"
+
+[frame]
+label = "Cuadro"
+value = "Aluminio"
+
+[tires]
+label = "Neumáticos"
+value = "Resistentes a los pinchazos"

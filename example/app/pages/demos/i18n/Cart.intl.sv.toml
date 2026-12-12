@@ -1,0 +1,10 @@
+title = "Varukorg"
+empty = "Din varukorg är tom."
+
+[actions]
+add = "Lägg i varukorgen"
+remove = "Ta bort en"
+
+[items]
+one = "Du har %{count} cykel i varukorgen."
+other = "Du har %{count} cyklar i varukorgen."

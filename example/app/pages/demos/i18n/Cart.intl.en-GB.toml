@@ -1,0 +1,9 @@
+title = "Basket"
+empty = "Your basket is empty."
+
+[actions]
+add = "Add to basket"
+
+[items]
+one = "You have %{count} bicycle in your basket."
+other = "You have %{count} bicycles in your basket."

@@ -1,0 +1,9 @@
+[color]
+label = "Colour"
+value = "Grey"
+
+[frame]
+value = "Aluminium"
+
+[tires]
+label = "Tyres"
