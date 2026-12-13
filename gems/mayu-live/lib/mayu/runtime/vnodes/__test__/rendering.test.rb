@@ -46,7 +46,7 @@ class Mayu::Runtime::VNodes::RenderingTest < Minitest::Test
 
     assert_equal(
       "<!DOCTYPE html>\n" \
-        "<html><head><meta charset=\"utf-8\"></head>" \
+        "<html lang=\"en\"><head><meta charset=\"utf-8\"></head>" \
         "<body><header><h1>My webpage</h1></header>" \
         "<main><p>Welcome</p></main>" \
         "<footer><p>Copyright</p></footer>" \

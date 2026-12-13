@@ -63,7 +63,7 @@ class Mayu::Runtime::VNodes::ResyncTest < Minitest::Test
     resync, *listeners = engine.resync_commands
 
     assert_instance_of(Commands::Resync, resync)
-    assert(resync.html.start_with?("<!DOCTYPE html>\n<html>"))
+    assert(resync.html.start_with?("<!DOCTYPE html>\n<html lang=\"en\">"))
     assert_includes(resync.html, "<button>Count: 0</button>")
     assert_equal(engine.dom_id_tree, resync.id_tree)
     assert_equal(engine.listener_commands, listeners)

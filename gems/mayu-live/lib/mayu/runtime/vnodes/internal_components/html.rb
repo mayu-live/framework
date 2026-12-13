@@ -14,7 +14,7 @@ module Mayu
       module InternalComponents
         class Html < Base
           def render
-            H[:html, H[:slot]]
+            H[:html, H[:slot], lang: "en"]
           end
         end
       end
