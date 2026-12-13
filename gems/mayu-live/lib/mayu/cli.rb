@@ -177,6 +177,12 @@ module Mayu
       0
     rescue Interrupt
       0
+    rescue Configuration::Error => error
+      output.puts color(:error, error.message)
+      if error.is_a?(Configuration::EnvironmentVariableNotDefined)
+        output.puts "Set it in the environment or in #{color(:bold, ".env")}."
+      end
+      1
     end
 
     def self.print_jit_message(const_name, output:)

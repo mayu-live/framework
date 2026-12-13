@@ -15,13 +15,18 @@ module Mayu
   module Configuration
     DOTENV_FILES = {development: %w[.env .env.local], production: %w[.env]}
 
-    class ConfigNotFound < StandardError
+    # Raised when the configuration cannot be loaded. The command line prints
+    # the message of these without a backtrace.
+    class Error < StandardError
     end
 
-    class EnvironmentNotDefined < StandardError
+    class ConfigNotFound < Error
     end
 
-    class EnvironmentVariableNotDefined < StandardError
+    class EnvironmentNotDefined < Error
+    end
+
+    class EnvironmentVariableNotDefined < Error
     end
 
     def self.convert_env(value)

@@ -122,6 +122,35 @@ class Mayu::CLITest < Minitest::Test
     assert_includes(output.string, "mayu build")
   end
 
+  def test_start_explains_an_undefined_environment_variable
+    output = StringIO.new
+    previous = ENV.delete("MAYU_TEST_UNDEFINED_SECRET")
+
+    status =
+      Dir.mktmpdir do |root|
+        Dir.chdir(root) do
+          File.write("app.mayu-bundle", "")
+          File.write("mayu.toml", <<~TOML)
+            [production]
+            secret_key = "$MAYU_TEST_UNDEFINED_SECRET"
+          TOML
+
+          Mayu::CLI.start(
+            filename: "app.mayu-bundle",
+            assets_dir: Mayu::Klenod::ASSETS_DIR,
+            source_root: "app",
+            output:
+          )
+        end
+      end
+
+    assert_equal(1, status)
+    assert_includes(output.string, "Environment variable not defined: $MAYU_TEST_UNDEFINED_SECRET")
+    assert_includes(output.string, ".env")
+  ensure
+    ENV["MAYU_TEST_UNDEFINED_SECRET"] = previous if previous
+  end
+
   def test_other_load_errors_are_not_mistaken_for_the_missing_gem
     error = LoadError.new("cannot load such file -- klenod/plugin/css")
     error.define_singleton_method(:path) { "klenod/plugin/css" }
