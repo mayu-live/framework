@@ -67,12 +67,34 @@ module Mayu
         DevelopmentProvider.new(context(**overrides), assets_dir: assets_path)
       end
 
-      def build(output: output_path, assets_dir: assets_path, **overrides, &reporter)
+      # `chunk_css` joins the stylesheets each page loads into chunks, so a
+      # page loads fewer files. A chunk may make a page load up to
+      # `max_extra_bytes` of CSS it does not use. Only build mode chunks.
+      def build(
+        output: output_path,
+        assets_dir: assets_path,
+        chunk_css: true,
+        max_extra_bytes: ::Klenod::Build::AssetChunker::DEFAULT_MAX_EXTRA_BYTES,
+        **overrides,
+        &reporter
+      )
         context = context(**overrides)
         entrypoints = bundle_entrypoints
+        pages = (chunk_css && mode == :build) ? page_asset_groups : nil
         reporter&.call(:collecting_bundle, entrypoints:)
-        bundle = context.graph.bundle(entrypoints:)
+        bundle = context.graph.bundle(
+          entrypoints:,
+          asset_groups: pages&.map(&:last),
+          max_extra_bytes:
+        )
         reporter&.call(:bundle_collected, bundle:, assets: context.assets.values)
+
+        if pages
+          reporter&.call(
+            :css_chunked,
+            pages: pages.map { |label, module_ids| [label, bundle.assets_for_module(module_ids, type: :css)] }
+          )
+        end
 
         if assets_dir
           reporter&.call(:materializing_assets, assets_dir:)
@@ -103,6 +125,18 @@ module Mayu
       end
 
       private
+
+      # For each page and special view, a label and the modules whose assets
+      # it loads, in render order: the document shell, its layouts, the view.
+      def page_asset_groups
+        manifest = route_manifest
+        routes = manifest.routes.select(&:page_module_id).map { [it.path, it] }
+        special_views = manifest.special_views.map { ["#{it.path} (#{it.kind})", it] }
+
+        [*routes, *special_views].map do |label, route|
+          [label, ["root.haml", *route.layout_module_ids, route.module_id]]
+        end
+      end
 
       def expand(path)
         File.expand_path(path, root)

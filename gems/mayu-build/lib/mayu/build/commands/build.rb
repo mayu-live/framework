@@ -30,6 +30,17 @@ module Mayu
             "Number of concurrent tasks for generating assets",
             default: 4
           ) { it.to_i }
+
+          option(
+            "--[no]-chunk-css",
+            "Join the stylesheets each page loads into chunks",
+            default: true
+          )
+
+          option(
+            "--max-extra-bytes <number>",
+            "Unused CSS a chunk may add to a page, in bytes"
+          ) { it.to_i }
         end
 
         def call
@@ -53,7 +64,9 @@ module Mayu
                   ).build(
                     output: File.expand_path(options[:filename]),
                     asset_generation_concurrency: options[:concurrency],
-                    profiler:
+                    chunk_css: options[:chunk_css],
+                    profiler:,
+                    **{max_extra_bytes: options[:max_extra_bytes]}.compact
                   ) { |event, **details| report_build(event, **details) }
                 end
               rescue => e
@@ -83,6 +96,10 @@ module Mayu
               puts
             end
             puts build_statistics(details[:bundle], details[:assets])
+          when :css_chunked
+            puts
+            puts style("36;1", "CSS per page")
+            puts css_statistics(details[:pages])
           when :materializing_assets
             puts
             puts style("36;1", "Materializing assets")
@@ -113,6 +130,21 @@ module Mayu
             table.add_row ["Assets", assets.length]
             table.add_row ["Static assets", assets.count(&:static?)]
             table.add_row ["Generated assets", assets.count(&:generated?)]
+          end
+        end
+
+        # One row per page: the CSS files it loads, and the stylesheets
+        # those files were joined from.
+        def css_statistics(pages)
+          Terminal::Table.new do |table|
+            table.style = {border: :unicode}
+            table.headings = ["Page", "Files", "Stylesheets"]
+            pages.each do |label, assets|
+              stylesheets = assets.sum { it.metadata&.fetch(:members, nil)&.length || 1 }
+              table.add_row [label, assets.length, stylesheets]
+            end
+            table.align_column(1, :right)
+            table.align_column(2, :right)
           end
         end
 

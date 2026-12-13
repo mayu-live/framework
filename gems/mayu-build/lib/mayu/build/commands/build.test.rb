@@ -68,4 +68,45 @@ class Mayu::Build::Commands::BuildTest < Minitest::Test
       ENV["MAYU_SECRET_KEY"] = previous_secret_key if previous_secret_key
     end
   end
+
+  def test_build_joins_the_stylesheets_of_a_page_into_a_chunk
+    with_styled_app do |root|
+      output = capture_io { Mayu::Build::Commands::Build.new([]).call }.first
+
+      assert_includes(output, "CSS per page")
+      assert_match(%r{│ / +│ +1 │ +2 │}, output)
+      assert_equal(1, Dir.glob(File.join(root, Mayu::Klenod::ASSETS_DIR, "chunk.*.css")).length)
+    end
+  end
+
+  def test_no_chunk_css_leaves_the_stylesheets_apart
+    with_styled_app do |root|
+      output = capture_io { Mayu::Build::Commands::Build.new(["--no-chunk-css"]).call }.first
+
+      refute_includes(output, "CSS per page")
+      assert_empty(Dir.glob(File.join(root, Mayu::Klenod::ASSETS_DIR, "chunk.*.css")))
+    end
+  end
+
+  private
+
+  # An app whose only page loads two stylesheets: the document shell's and
+  # its own.
+  def with_styled_app
+    Dir.mktmpdir("mayu-build") do |root|
+      FileUtils.mkdir_p(File.join(root, "app", "pages"))
+      File.write(File.join(root, "app", "root.haml"), "%main\n  %slot\n:css\n  main { color: red; }\n")
+      File.write(File.join(root, "app", "pages", "+page.haml"), "%p Hello\n:css\n  p { color: blue; }\n")
+      File.write(File.join(root, "mayu.toml"), <<~TOML)
+        [development]
+        secret_key = "dev"
+
+        [development.server]
+
+        [development.metrics]
+      TOML
+
+      Dir.chdir(root) { yield root }
+    end
+  end
 end
