@@ -552,7 +552,8 @@ end
 ```
 
 Components read it from `session_context[:locale]`. Without a match, it is the
-first locale in the list.
+first locale in the list that the visitor did not rule out with `q=0`. If the
+visitor rules out every locale, the helper returns `nil`.
 
 See [the internationalization demo](https://github.com/mayu-live/framework/tree/main/example/app/pages/demos/i18n)
 for a page with a language picker.

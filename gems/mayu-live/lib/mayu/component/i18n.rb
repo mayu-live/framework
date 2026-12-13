@@ -16,6 +16,7 @@ module Mayu
     # file.
     module I18n
       DEFAULT_LOCALE = "en"
+      INTERPOLATION = /%(?:%|\{[^}]+\}|<[^>]+>[-+ #.\d]*[aAbBcdeEfgGiopsuxX])/
 
       module Helper
         private
@@ -65,23 +66,24 @@ module Mayu
               .first
           return key unless text
 
-          values.empty? ? text : format(text, values)
+          values.empty? ? text : text.gsub(INTERPOLATION) { |directive| format(directive, values) }
         end
 
         # The locale in `available` that suits an Accept-Language header best,
-        # or the first one when none does. `available` lists the preferred
+        # or the first one that wasn't ruled out when nothing matches.
+        # Returns nil when no locale is eligible. `available` lists the preferred
         # region of each language first: with "es-ES" before "es-MX", a visitor
         # asking for "es" or "es-AR" gets "es-ES".
         def preferred_locale(accept_language, available)
-          ranges = language_ranges(accept_language)
-          locales = HTTP::Accept::Languages::Locales.new(available.dup)
-          match = (locales & ranges).first
+          rejected, preferred = language_ranges(accept_language).partition { |range| range.quality_factor.zero? }
+          excluded = rejected.map { |range| range.locale.downcase }
+          requested = preferred.map { |range| range.locale.downcase } - ["*"]
 
           # Only when no locale matches as asked for, so that "en-AU,en-GB"
           # gives "en-GB" and not the first English locale.
-          match ||= ranges.lazy.filter_map { |range| locales.patterns[language(range.locale)] }.first
-
-          match || available.first
+          ranges = (requested + requested.map { |range| language(range) }).uniq
+          ranges.push("*")
+          ranges.lazy.filter_map { |range| match_locale(available, range, excluded) }.first
         end
 
         private
@@ -93,12 +95,26 @@ module Mayu
           text.to_s unless text.nil? || text.is_a?(Hash)
         end
 
-        # Sorted by preference, without the ones the visitor rules out with
-        # `q=0`. A malformed header counts as no header.
+        def match_locale(available, range, excluded)
+          available.find do |locale|
+            tag = locale.downcase
+            # A more specific positive range can override a broader exclusion.
+            matches_range?(tag, range) && excluded.none? do |rejection|
+              matches_range?(tag, rejection) && matches_range?(rejection, range)
+            end
+          end
+        end
+
+        def matches_range?(tag, range)
+          range == "*" || tag == range || tag.start_with?("#{range}-")
+        end
+
+        # A missing or malformed header has no preferences.
         def language_ranges(accept_language)
-          HTTP::Accept::Languages
-            .parse(accept_language.to_s.strip)
-            .reject { |range| range.quality_factor.zero? }
+          header = accept_language.to_s.strip
+          return [] if header.empty?
+
+          HTTP::Accept::Languages.parse(header)
         rescue HTTP::Accept::ParseError
           []
         end

@@ -14,6 +14,8 @@ class Mayu::Component::I18nTest < Minitest::Test
       "color" => {"label" => "Color"},
       "greeting" => "Hello, %{name}!",
       "discount" => "100% off",
+      "offer" => {"other" => "Save 100% today on %{count} bicycles"},
+      "progress" => "%<progress>.1f%% complete",
       "items" => {"one" => "%{count} bicycle", "other" => "%{count} bicycles"}
     },
     "en-GB" => {"color" => {"label" => "Colour"}},
@@ -68,6 +70,12 @@ class Mayu::Component::I18nTest < Minitest::Test
     assert_equal("100% off", translate("en", "discount"))
   end
 
+  def test_interpolation_preserves_literal_percent_signs
+    assert_equal("Save 100% today on 2 bicycles", translate("en", "offer", count: 2))
+    assert_equal("100% off", translate("en", "discount", name: "Mayu"))
+    assert_equal("12.5% complete", translate("en", "progress", progress: 12.5))
+  end
+
   def test_picks_the_plural_form
     assert_equal("0 bicycles", translate("en", "items", count: 0))
     assert_equal("1 bicycle", translate("en", "items", count: 1))
@@ -112,6 +120,9 @@ class Mayu::Component::I18nTest < Minitest::Test
   def test_prefers_the_locale_the_visitor_asks_for
     {
       "es-MX,es;q=0.9,en;q=0.8" => "es-MX",
+      "es-mx" => "es-MX",
+      "ES-mx" => "es-MX",
+      "EN-gb" => "en-GB",
       "en;q=0.5,sv" => "sv-SE",
       "sv" => "sv-SE",
       "fr,en-GB;q=0.5" => "en-GB",
@@ -126,7 +137,13 @@ class Mayu::Component::I18nTest < Minitest::Test
 
   def test_skips_languages_the_visitor_rules_out
     assert_preferred("sv-SE", "sv;q=0.5,es;q=0")
+    assert_preferred("es-MX", "ES-es;q=0,es")
+    assert_preferred("es-MX", "es;q=0,es-MX")
+    assert_preferred("en-GB", "en-us;q=0")
+    assert_preferred("en-GB", "*;q=0,en-GB")
+    assert_preferred("en-US", "es;q=0,es-AR")
     assert_equal("sv-SE", I18n.preferred_locale("en;q=0", %w[sv-SE en-US]))
+    assert_nil(I18n.preferred_locale("*;q=0", AVAILABLE))
   end
 
   def test_prefers_the_first_locale_without_a_usable_header
