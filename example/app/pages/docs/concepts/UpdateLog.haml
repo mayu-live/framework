@@ -11,20 +11,16 @@
       [:subject, "Mayu::Build::UpdateLogger"], " ",
       [:meta, "[oid=0x1340] [ec=0x1348] [pid=49710] [#{Time.now}]"]
     ],
-    [INDENT, PIPE, " ", [:title, "Update #43 completed"], " ", [:meta, "(7.3ms)"]],
-    [INDENT, PIPE, "   ", [:meta, "changed files:"]],
-    [INDENT, PIPE, "     ", [:changed, "~"], " components/Form/Button.haml"],
-    [INDENT, PIPE, "   ", [:meta, "reloaded:"]],
-    [INDENT, PIPE, "     ", [:reloaded, "↻ app:/components/Form/Button.haml"]],
-    [INDENT, PIPE, "   ", [:meta, "reevaluated:"]],
-    [INDENT, PIPE, "     ", [:reevaluated, "* app:/pages/docs/concepts/HamlExample.haml"]],
-    [INDENT, PIPE, "     ", [:reevaluated, "* app:/pages/docs/concepts/+page.haml"]],
-    [INDENT, PIPE, "     ", [:reevaluated, "* virtual:/router.rb"]],
-    [INDENT, PIPE, "   ", [:meta, "assets:"]],
-    [INDENT, PIPE, "     ", [:added, "+ /components_Form_Button_haml_inline_0_css.8da258a9ecfe67ec.css"]],
-    [INDENT, PIPE, "     ", [:added, "+ /components_Form_Button_haml_inline_0_css.d2def4628ee5d299.css.map"]],
-    [INDENT, PIPE, "     ", [:removed, "- /components_Form_Button_haml_inline_0_css.89c275abb6e4c961.css"]],
-    [INDENT, PIPE, "     ", [:removed, "- /components_Form_Button_haml_inline_0_css.56f3c77102879a44.css.map"]],
+    [INDENT, PIPE, " ", [:title, "✓ Update #43"], "  ", [:meta, "7.3ms"]],
+    [INDENT, PIPE, "   ", [:meta, "╭─ "], [:subject, "Files"], "    ", [:changed, "~ "], [:meta, "components/Form/"], [:changed, "Button.haml"]],
+    [INDENT, PIPE, "   ", [:meta, "├─ "], [:subject, "Modules"], "  ", [:reloaded, "↻ "], [:meta, "app:/components/Form/"], [:reloaded, "Button.haml"]],
+    [INDENT, PIPE, "   ", [:meta, "│           "], [:reevaluated, "✦ "], [:meta, "app:/pages/docs/concepts/"], [:reevaluated, "HamlExample.haml"]],
+    [INDENT, PIPE, "   ", [:meta, "│           "], [:reevaluated, "✦ "], [:meta, "app:/pages/docs/concepts/"], [:reevaluated, "+page.haml"]],
+    [INDENT, PIPE, "   ", [:meta, "│           "], [:reevaluated, "✦ "], [:meta, "virtual:/"], [:reevaluated, "router.rb"]],
+    [INDENT, PIPE, "   ", [:meta, "├─ "], [:subject, "Assets"], "   ", [:added, "+ "], [:meta, "/"], [:added, "components_Form_Button_haml_inline_0"], [:meta, ".8da258a9ecfe67ec"], [:added, ".css"]],
+    [INDENT, PIPE, "   ", [:meta, "│           "], [:added, "+ "], [:meta, "/"], [:added, "components_Form_Button_haml_inline_0"], [:meta, ".2def4628ee5d299a"], [:added, ".css.map"]],
+    [INDENT, PIPE, "   ", [:meta, "│           "], [:removed, "− "], [:meta, "/"], [:removed, "components_Form_Button_haml_inline_0"], [:meta, ".89c275abb6e4c961"], [:removed, ".css"]],
+    [INDENT, PIPE, "   ", [:meta, "╰─          "], [:removed, "− "], [:meta, "/"], [:removed, "components_Form_Button_haml_inline_0"], [:meta, ".56f3c77102879a44"], [:removed, ".css.map"]],
   ].freeze
 
   def render_segment(segment)
@@ -73,7 +69,7 @@
   }
 
   .title {
-    color: oklch(86% 0.15 100);
+    color: oklch(82% 0.15 145);
     font-weight: bold;
   }
 
@@ -86,11 +82,11 @@
   }
 
   .reevaluated {
-    color: oklch(62% 0.01 90);
+    color: oklch(76% 0.15 325);
   }
 
   .added {
-    color: oklch(75% 0.14 115);
+    color: oklch(75% 0.14 145);
   }
 
   .removed {

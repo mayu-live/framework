@@ -23,6 +23,7 @@ module Mayu
         @terminal[:mayu_error_element] ||= @terminal.style(nil, nil, 95)
         @terminal[:mayu_error_component_sigil] ||= @terminal.style(:yellow)
         @terminal[:mayu_error_component] ||= @terminal.style(:yellow, nil, :bold)
+        @terminal[:mayu_error_tag] ||= @terminal.style(:magenta, nil, :faint)
         @terminal[:mayu_error_invalid] ||= @terminal.style(:red, nil, :bold)
       end
 
@@ -30,6 +31,38 @@ module Mayu
         tree_lines(tree_path || []).each_with_index do |line, depth|
           stream.puts "#{"  " * depth}#{line}"
         end
+      end
+
+      # A fixed rail keeps long ancestry paths readable at any depth.
+      def write_error_tree(stream, tree_path, width)
+        stream.puts box_header(paint(:mayu_error_bold, "Components"))
+        rail = box_rail
+        rows = tree_path.chunk_while { |a, b| !a[:path] && !b[:path] }.to_a
+        longest = tree_path.filter_map { it[:name].size if it[:path] }.max.to_i
+        rows.each_with_index do |nodes, index|
+          last = index == rows.size - 1
+          names = nodes.map do |node|
+            if node[:component] || node[:path]
+              paint(last ? :mayu_error_component : :mayu_error_component_sigil, "%#{node[:name]}")
+            else
+              name = node[:name]
+              paint(:mayu_error_tag, name.start_with?("#") ? name : "%#{name}")
+            end
+          end
+          line = "#{rail}#{names.join(paint(:mayu_error_dim, " › "))}"
+          node = nodes.first
+          if (path = node[:path])
+            if 8 + longest + path.size <= width
+              line << " " * (longest - node[:name].size + 2)
+            else
+              stream.puts line
+              line = "#{rail}  "
+            end
+            line << paint(:mayu_error_dim, path)
+          end
+          stream.puts line
+        end
+        stream.puts box_footer
       end
 
       # One line per component that comes from a module, and per invalid

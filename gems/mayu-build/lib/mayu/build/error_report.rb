@@ -16,9 +16,8 @@ module Mayu
     # build graph is noise and is dropped. Anything else is unexpected, and
     # keeps its backtrace.
     #
-    # Excerpts go through Klenod::Build::SourceExcerpt, the code that formats a
-    # SourceError's own message. Runtime::ErrorFormat draws render errors in the
-    # same layout.
+    # The browser error page uses Klenod's rendering. The console shares
+    # its diagnostic layout with runtime errors.
     module ErrorReport
       HIDDEN_FRAMES = /\A\d+ more frames through the build\z/
 

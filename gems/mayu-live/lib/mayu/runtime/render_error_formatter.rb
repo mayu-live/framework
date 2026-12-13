@@ -38,20 +38,15 @@ module Console
         def format(event, stream, verbose: false, width: 80)
           root = root_prefix(event[:root])
 
-          lines = error_header_lines(event[:error], event[:message])
-
-          excerpts = excerpt_lines(event[:sources], style: :mayu_error_title, root:)
-          lines.push("", *excerpts) unless excerpts.empty?
-
           hidden = event[:hidden_frames].to_i
           summary = "#{hidden} more frames through Mayu" if hidden > 0
-          lines.concat(backtrace_lines(event[:backtrace], summary:, root:))
+          lines = diagnostic_lines(event[:error], event[:message],
+            sources: event[:sources], frames: event[:backtrace], summary:, root:, verbose:, width:)
           lines.each { stream.puts it }
 
-          unless (event[:tree_path] || []).empty?
-            stream.puts ""
-            write_tree_path(stream, event[:tree_path])
-          end
+          tree = event[:tree_path] || []
+          tree = tree.select { it[:path] } unless verbose
+          write_error_tree(stream, tree, width) unless tree.empty?
         end
 
         private
@@ -61,10 +56,6 @@ module Console
           return root if root.empty? || root.end_with?("/")
 
           "#{root}/"
-        end
-
-        def paint(style, text)
-          "#{@terminal[style]}#{text}#{@terminal.reset}"
         end
       end
     end

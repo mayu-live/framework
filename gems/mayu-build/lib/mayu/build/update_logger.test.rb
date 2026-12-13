@@ -15,51 +15,87 @@ class Mayu::Build::UpdateLoggerTest < Minitest::Test
     def each_error(&) = errors.each(&)
   end
 
-  def test_logs_changed_files_and_reloaded_components
+  def test_groups_files_modules_and_assets_in_plain_text
     Dir.mktmpdir do |root|
       output = StringIO.new
       logger = Mayu::Build::UpdateLogger.new(source_dir: root, logger: text_logger(output))
-      result = result(reloaded: ["app:/components/Card.haml"], reevaluated: ["virtual:/router.rb"])
-      event = Klenod::Build::UpdateEvent.new(["#{root}/components/Card.haml"], [], 4, result)
+      result = result(
+        reloaded: [Klenod::Build::ModuleId.parse("app:/components/Card.haml")], reevaluated: [Klenod::Build::ModuleId.parse("virtual:/router.rb")],
+        removed: [Klenod::Build::ModuleId.parse("app:/Old.haml")], added_assets: ["/new.css"], changed_assets: ["/index.css"],
+        removed_assets: ["/old.css"]
+      )
+      event = Klenod::Build::UpdateEvent.new(["#{root}/components/Card.haml"], ["#{root}/Old.haml"], 4, result)
 
       logger.log(update: Update.new(event, []), duration: 0.001)
 
-      assert_includes(output.string, "Update #4 completed")
-      assert_includes(output.string, "changed files:")
-      assert_includes(output.string, "components/Card.haml")
-      assert_includes(output.string, "reloaded:")
-      assert_includes(output.string, "app:/components/Card.haml")
-      assert_includes(output.string, "reevaluated:")
-      assert_includes(output.string, "virtual:/router.rb")
+      body = output.string.partition("\n").last.gsub(/^ +\| /, "")
+      assert_equal(<<~LOG, body)
+        ✓ Update #4  1.0ms
+          ╭─ Files    ~ components/Card.haml
+          │           − Old.haml
+          ├─ Modules  ↻ app:/components/Card.haml
+          │           ✦ virtual:/router.rb
+          │           − app:/Old.haml
+          ├─ Assets   + /new.css
+          │           ~ /index.css
+          ╰─          − /old.css
+      LOG
     end
   end
 
-  def test_each_section_has_its_own_marker_and_colour
+  def test_colours_entries_and_gutter
     output = StringIO.new
     output.define_singleton_method(:winsize) { [24, 120] }
     terminal = Console::Output::Terminal.new(output, format: Console::Terminal::XTerm)
     logger = Mayu::Build::UpdateLogger.new(source_dir: "/app", logger: Console::Logger.new(terminal))
-    result = result(reloaded: ["app:/Card.haml"], reevaluated: ["virtual:/router.rb"])
+    result = result(reloaded: ["app:/Card.haml"], reevaluated: ["virtual:/router.rb"], added_assets: ["/new.css"])
     event = Klenod::Build::UpdateEvent.new(["/app/Card.haml"], ["/app/Old.haml"], 4, result)
 
     logger.log(update: Update.new(event, []), duration: 0.001)
 
-    assert_includes(output.string, "\e[33m~\e[0m Card.haml")
-    assert_includes(output.string, "\e[31m- Old.haml\e[0m")
-    assert_includes(output.string, "\e[36m↻ app:/Card.haml\e[0m")
-    assert_includes(output.string, "\e[2m* virtual:/router.rb\e[0m")
+    assert_includes(output.string, "\e[2m╭─\e[0m \e[1mFiles\e[0m")
+    assert_includes(output.string, "\e[33m~\e[0m \e[33mCard.haml\e[0m")
+    assert_includes(output.string, "\e[31m−\e[0m")
+    assert_includes(output.string, "\e[36m↻\e[0m \e[2mapp:/\e[0m\e[36mCard.haml\e[0m")
+    assert_includes(output.string, "\e[35m✦\e[0m")
+    assert_includes(output.string, "\e[32m+\e[0m")
   end
 
-  # Render errors are drawn by mayu-live, which cannot depend on klenod-build.
-  # This keeps its layout the same as the one build errors get from Klenod.
+  def test_stacks_labels_only_when_the_path_would_otherwise_wrap
+    path = "a" * 69 + ".svg"
+    event = {status: :completed, version: 1, changed: [path], removed: [], reloaded: [], reevaluated: [], removed_modules: [], assets: {}}
+    [80, 120].each do |width|
+      stream = StringIO.new
+      Console::Terminal::Formatter::MayuUpdate.new(Console::Terminal::XTerm.new(stream))
+        .format(event, stream, width:)
+      text = stream.string.gsub(/\e\[[\d;]*m/, "")
+      assert_includes(text, (width == 80) ? "╭─ Files\n  ╰─ ~ #{path}" : "╰─ Files  ~ #{path}")
+    end
+  end
+
+  def test_logs_when_a_file_change_has_no_loaded_effects
+    output = StringIO.new
+    logger = Mayu::Build::UpdateLogger.new(source_dir: "/app", logger: text_logger(output))
+    event = Klenod::Build::UpdateEvent.new(["/app/Unloaded.haml"], [], 5, result)
+
+    logger.log(update: Update.new(event, []), duration: 0.001)
+
+    assert_includes(output.string, "╰─ Files  ~ Unloaded.haml")
+    assert_includes(output.string, "No loaded modules or assets affected")
+    refute_includes(output.string, "├─")
+  end
+
   def test_render_errors_have_the_same_layout_as_build_errors
     source = (1..12).map { "line #{it}\n" }.join.sub("line 8\n", "\n")
     excerpt = (7..11).map { {line: it, text: source.lines(chomp: true)[it - 1], highlight: it == 9} }
     message = "boom\n\nmore"
-    klenod =
-      Klenod::Build::SourceExcerpt.message(
-        module_id: "app:/x.haml", line: 9, kind: "RuntimeError", source:, message:, links: false
-      )
+    build = StringIO.new
+    report = {file: "app:/x.haml", line: 9, column: nil, type: "RuntimeError",
+              source:, detail: message, hints: [], backtrace: []}
+    update = {status: :failed, changed: [], removed: [], errors: [report]}
+    Console::Terminal::Formatter::MayuUpdate
+      .new(Console::Terminal::XTerm.new(build))
+      .format(update, build)
     event =
       Mayu::Runtime::RenderErrorEvent.new(
         component: nil, error: "RuntimeError", message:, backtrace: [], hidden_frames: 0,
@@ -70,8 +106,8 @@ class Mayu::Build::UpdateLoggerTest < Minitest::Test
       .new(Console::Terminal::XTerm.new(stream))
       .format(event.to_hash, stream)
 
-    # Console puts the colour before the bold code, Klenod after it.
-    assert_equal(klenod.gsub("\e[1;31m", "\e[31;1m"), stream.string.chomp)
+    assert_equal(stream.string, build.string.lines.drop(2).map { it.delete_prefix("  ") }.join)
+    assert_includes(stream.string, "more")
   end
 
   def test_logs_a_source_error_without_a_backtrace
@@ -79,7 +115,7 @@ class Mayu::Build::UpdateLoggerTest < Minitest::Test
       output = StringIO.new
       logger =
         Mayu::Build::UpdateLogger.new(source_dir: root, logger: text_logger(output))
-      event = Klenod::Build::UpdateEvent.new([], [], 7, result)
+      event = Klenod::Build::UpdateEvent.new(["#{root}/broken.haml"], [], 7, result)
       error =
         ParseError.new(
           RuntimeError.new("Invalid tag"),
@@ -93,12 +129,28 @@ class Mayu::Build::UpdateLoggerTest < Minitest::Test
       )
 
       assert_includes(output.string, "Update #7 failed")
-      assert_includes(output.string, "× Haml parse error: Invalid tag")
-      assert_includes(output.string, "╭─[app:/broken.haml:2:3]")
-      assert_includes(output.string, "> 2 │   %@$O")
-      assert_includes(output.string, "hint: Close the tag")
+      assert_match(/╰─ Files  ~ broken.haml\n +\| *\n +\| +× Haml parse error/, output.string)
+      assert_includes(output.string, "Invalid tag")
+      assert_includes(output.string, "╭─ app:/broken.haml:2:3")
+      assert_includes(output.string, "2 ▐   %@$O")
+      assert_includes(output.string, "→ Close the tag")
       refute_includes(output.string, "vendor/bundle")
     end
+  end
+
+  def test_separates_errors_and_preserves_hints_without_source
+    report = {file: "app:/x.haml", line: 1, column: 3, type: "Parse error",
+              source: "\tx?", detail: "bad tag", hints: ["Try a tag", "Check indentation"], backtrace: []}
+    missing = report.merge(file: "", line: nil, column: nil, source: nil, type: "Unknown error")
+    stream = StringIO.new
+    Console::Terminal::Formatter::MayuUpdate
+      .new(Console::Terminal::XTerm.new(stream))
+      .format({status: :failed, errors: [report, missing]}, stream)
+    text = stream.string.gsub(/\e\[[\d;]*m/, "")
+    assert_includes(text, "▐ \t ^")
+    assert_includes(text, "→ Check indentation\n\n  × Unknown error")
+    assert_equal(2, text.scan("→ Try a tag").size)
+    assert_equal(1, text.scan("╭─").size)
   end
 
   def test_logs_an_unknown_error_with_its_backtrace
@@ -122,10 +174,10 @@ class Mayu::Build::UpdateLoggerTest < Minitest::Test
       )
 
       assert_includes(output.string, "something unexpected")
-      assert_includes(output.string, "at app:/x.rb:3:in 'foo'")
+      assert_includes(output.string, "│  foo  app:/x.rb:3")
       # Frames through the build graph are summarized, not listed.
       refute_includes(output.string, "klenod-build")
-      assert_includes(output.string, "  2 more frames through the build")
+      assert_includes(output.string, "╰─ 2 more frames through the build")
       refute_includes(output.string, "at 2 more frames")
     end
   end
@@ -186,7 +238,7 @@ class Mayu::Build::UpdateLoggerTest < Minitest::Test
     end
   end
 
-  def result(reloaded: [], reevaluated: [])
-    Klenod::Build::InvalidationResult.new([], [], reloaded, reevaluated, [], [], [], [], [])
+  def result(reloaded: [], reevaluated: [], removed: [], added_assets: [], changed_assets: [], removed_assets: [])
+    Klenod::Build::InvalidationResult.new([], removed, reloaded, reevaluated, added_assets, changed_assets, removed_assets, [], [])
   end
 end

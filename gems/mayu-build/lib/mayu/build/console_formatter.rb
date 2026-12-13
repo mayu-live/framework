@@ -29,6 +29,14 @@ module Console
 
         KEY = Mayu::Build::UpdateEvent::TYPE
 
+        MARKERS = {
+          changed: [:mayu_update_changed, "~"],
+          added: [:mayu_update_added, "+"],
+          removed: [:mayu_update_removed, "−"],
+          reloaded: [:mayu_update_reloaded, "↻"],
+          reevaluated: [:mayu_update_reevaluated, "✦"]
+        }.freeze
+
         def initialize(terminal)
           @terminal = terminal
           @terminal[:mayu_update_success] ||= @terminal.style(:green, nil, :bold)
@@ -38,6 +46,7 @@ module Console
           @terminal[:mayu_update_added] ||= @terminal.style(:green)
           @terminal[:mayu_update_removed] ||= @terminal.style(:red)
           @terminal[:mayu_update_reloaded] ||= @terminal.style(:cyan)
+          @terminal[:mayu_update_reevaluated] ||= @terminal.style(:magenta)
           define_error_styles
         end
 
@@ -45,62 +54,102 @@ module Console
           completed = event[:status] == :completed
           status_style = completed ? :mayu_update_success : :mayu_update_failure
 
-          stream.puts(
-            "#{paint(status_style, "Update ##{event[:version]} #{event[:status]}")} " \
-              "#{paint(:mayu_update_dim, "(#{format_duration(event[:duration])})")}"
-          )
-          list(stream, "changed files", event[:changed]) { "#{paint(:mayu_update_changed, "~")} #{it}" }
-          list(stream, "removed files", event[:removed]) { paint(:mayu_update_removed, "- #{it}") }
-
+          title = completed ? "✓ Update ##{event[:version]}" : "× Update ##{event[:version]} failed"
+          stream.puts "#{paint(status_style, title)}  #{paint(:mayu_update_dim, format_duration(event[:duration]))}"
+          sections = {"Files" => event.slice(:changed, :removed)}
           if completed
-            format_modules(event, stream)
-          else
-            format_errors(event, stream)
+            sections["Modules"] = {reloaded: event[:reloaded], reevaluated: event[:reevaluated], removed: event[:removed_modules]}
+            sections["Assets"] = event[:assets]
+          end
+          sections.delete_if { |_, actions| actions.values.all?(&:empty?) }
+          format_sections(stream, sections, width)
+          if !completed
+            format_errors(event, stream, verbose, width)
+          elsif sections.keys.all? { it == "Files" }
+            stream.puts "  #{paint(:mayu_update_dim, "No loaded modules or assets affected")}"
           end
         end
 
         private
 
-        def format_modules(event, stream)
-          list(stream, "reloaded", event[:reloaded]) { paint(:mayu_update_reloaded, "↻ #{it}") }
-          list(stream, "reevaluated", event[:reevaluated]) { paint(:mayu_update_dim, "* #{it}") }
-          list(stream, "removed modules", event[:removed_modules]) { paint(:mayu_update_removed, "- #{it}") }
-
-          assets = event[:assets]
-          if assets.values.any? { !it.empty? }
-            stream.puts "  #{paint(:mayu_update_dim, "assets:")}"
-            assets[:added].each { stream.puts "    #{paint(:mayu_update_added, "+ #{it}")}" }
-            assets[:changed].each { stream.puts "    #{paint(:mayu_update_changed, "~ #{it}")}" }
-            assets[:removed].each { stream.puts "    #{paint(:mayu_update_removed, "- #{it}")}" }
+        def format_sections(stream, sections, width)
+          label_width = sections.keys.map(&:size).max.to_i
+          rows = []
+          sections.each do |label, actions|
+            entries = actions.flat_map do |action, paths|
+              paths.map { |path| [action, path.to_s] }
+            end
+            # Allow five columns for the rail and two for the action.
+            stacked = entries.any? do |_, path|
+              path.size + 7 <= width && path.size + 9 + label_width > width
+            end
+            title = paint(:mayu_error_bold, label)
+            rows << [true, title] if stacked
+            entries.each_with_index do |(action, path), index|
+              first = !stacked && index.zero?
+              prefix = if stacked
+                ""
+              elsif first
+                title + " " * (label_width - label.size + 2)
+              else
+                " " * (label_width + 2)
+              end
+              rows << [first, prefix + format_entry(action, path, label == "Assets")]
+            end
           end
 
-          modules = event.values_at(:reloaded, :reevaluated, :removed_modules)
-          if modules.all?(&:empty?) && assets.values.all?(&:empty?)
-            stream.puts "  #{paint(:mayu_update_dim, "modules: no loaded graph modules affected")}"
+          rows.each_with_index do |(heading, text), index|
+            branch = if index == rows.size - 1
+              "╰─"
+            elsif index.zero?
+              "╭─"
+            elsif heading
+              "├─"
+            else
+              "│ "
+            end
+            stream.puts "  #{paint(:mayu_update_dim, branch)} #{text}"
           end
         end
 
-        def format_errors(event, stream)
+        def format_entry(action, path, asset)
+          style, marker = MARKERS.fetch(action)
+          directory, slash, name = path.rpartition("/")
+          prefix = slash.empty? ? "" : paint(:mayu_update_dim, directory + slash)
+          hash = asset && name.match(/\.[a-f0-9]{16}(?=\.)/i)
+          filename = if hash
+            paint(style, hash.pre_match) + paint(:mayu_update_dim, hash[0]) + paint(style, hash.post_match)
+          else
+            paint(style, name)
+          end
+          "#{paint(style, marker)} #{prefix}#{filename}"
+        end
+
+        def format_errors(event, stream, verbose, width)
           event[:errors].each do |report|
             report = Mayu::HotReload::ErrorReport.new(**report)
-            excerpt = Mayu::Build::ErrorReport.render_excerpt(report, ansi: @terminal.colors?)
             summaries, frames = report.backtrace.partition { Mayu::Build::ErrorReport::HIDDEN_FRAMES.match?(it) }
-            lines = excerpt.lines(chomp: true) + backtrace_lines(frames, summary: summaries.first)
-            lines.each { |line| stream.puts(line.strip.empty? ? line : "  #{line}") }
+            lines = diagnostic_lines(report.type, report.detail,
+              sources: [report_source(report)], frames:, summary: summaries.first, hints: report.hints, verbose:, width: width - 2)
+            stream.puts ""
+            lines.each { |line| stream.puts(line.empty? ? line : "  #{line}") }
           end
         end
 
-        # Each section has its own marker and colour, so what was edited can be
-        # told apart from what was reloaded because of it.
-        def list(stream, label, values)
-          return if values.empty?
+        def report_source(report)
+          line = report.line
+          source = {file: report.file, line:, column: report.column, excerpts: []}
+          return source unless line.to_i.positive? && report.source
 
-          stream.puts "  #{paint(:mayu_update_dim, "#{label}:")}"
-          values.each { stream.puts "    #{yield it}" }
-        end
+          rows = report.source.lines(chomp: true)
+          return source if line > rows.size
 
-        def paint(style, text)
-          "#{@terminal[style]}#{text}#{@terminal.reset}"
+          first = [1, line - 2].max
+          last = [rows.size, line + 2].min
+          source[:excerpts] << (first..last).map do |number|
+            {line: number, text: rows[number - 1], highlight: number == line, column: report.column}
+          end
+          source
         end
 
         def format_duration(seconds)

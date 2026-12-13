@@ -5,10 +5,18 @@
   def initialize =
     @count = 0
 
-  def handle_increment
-    raise "Error inside a callback" if @count >= 5
-    @count += 1
+  def check_limit!(count)
+    raise "Error inside a callback" if count > 5
   end
+
+  def next_count
+    count = @count + 1
+    check_limit!(count)
+    count
+  end
+
+  def handle_increment =
+    @count = next_count
 
   def handle_reset =
     @count = 0

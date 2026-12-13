@@ -18,6 +18,7 @@ def test_an_exception_in_a_callback_leaves_the_count_alone
   error = assert_raises(RuntimeError) { increment(CALLBACK) }
 
   assert_equal("Error inside a callback", error.message)
+  assert_match(/check_limit!.*next_count.*handle_increment/m, error.backtrace.first(3).join("\n"))
   assert_equal(%w[5 0 0 0], counts)
 
   reset(CALLBACK)
@@ -32,6 +33,7 @@ def test_an_uncaught_render_exception_keeps_the_last_render
   errors = render_errors { increment(RENDER) }
 
   assert_equal(["Error while rendering"], errors.map(&:message))
+  assert_match(/check_limit!.*display_count.*render/m, errors.first.backtrace.first(3).join("\n"))
   assert_equal(%w[0 5 0 0], counts)
 
   reset(RENDER)

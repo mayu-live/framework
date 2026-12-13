@@ -1045,8 +1045,8 @@ class Mayu::SessionTest < Minitest::Test
       Mayu::Session.new(environment: env, request_info: request_info)
 
       log = output.string
-      assert_includes(log, "ArgumentError: wrapped: could not connect")
-      assert_includes(log, "at app:/pages/+page.rb:6:in")
+      assert_match(/× ArgumentError  wrapped: could not connect/, log)
+      assert_includes(log, "app:/pages/+page.rb:6")
       assert_match(/\d+ more frames through Mayu/, log)
       refute_includes(log, "/gems/")
       refute_includes(log, "virtual:/router.rb")
