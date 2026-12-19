@@ -1,70 +1,55 @@
 %head
-  %title Reusing components
+  %title Slots
 
 %article
   :markdown
-    # Reusing components
+    # Slots
 
-    Mayu has a resource system which builds a dependency graph
-    of everything that the application consists of.
+    Use `%slot` to decide where a component renders its children.
 
-    You can use `import()` in the first `:ruby`-filter to import
-    other components.
+    Let's add a slot to the blog post card from [Modules](/docs/modules).
 
-    To render child elements passed to a component, use `%slot`.
-
-    Example:
-
-    **`app/components/Button.haml`**
+    **`app/pages/posts/PostCard.haml`**
 
     ```haml
-    %button{**props}
+    %article
+      %h2= $title
       %slot
-    :css
-      button {
-        border: none;
-        background: var(--blue);
-        color: var(--white);
-      }
     ```
 
-    **`app/pages/my-page/+page.haml`**
+    **`app/pages/posts/+page.haml`**
 
     ```haml
     :ruby
-      Button = import("/components/Button")
-    %Button Click here!
+      PostCard = import("./PostCard")
+
+    %PostCard(title="Hello world!")
+      %p This is my first post.
     ```
 
-    This would replace `%slot` with the string `Click here!`.
+    The paragraph replaces `%slot`, so it appears right below the title.
 
     ## Named slots
 
-    Slots can also be named, here's an example:
-
-    **`app/components/Wrapper.haml`**
+    What if you want to put a link in the footer of the card?
+    Give the footer its own slot:
 
     ```haml
-    :ruby
-      Header = import("./Header")
-      Footer = import("./Footer")
-    %div
-      %Header
-      %slot(name="after-header")
-      %h1= $title
+    %article
+      %h2= $title
       %slot
-        %p Optional fallback content, if no children are passed in.
-      %Footer
-      %slot(name="after-footer")
+      %footer
+        %slot(name="actions")
+          %span No actions available
     ```
 
-    **`app/pages/hello/+page.haml`**
+    Use the `slot` attribute to send the link to that slot:
 
     ```haml
-    :ruby
-      Wrapper = import("/components/Wrapper")
-    %Wrapper(title="Hello world")
-      %h2 Hello world
-      %p Hello to the world and welcome to my webpage.
-      %p(slot="after-footer") Copyright #{Time.now.year}
+    %PostCard(title="Hello world!")
+      %p This is my first post.
+      %a(slot="actions" href="/posts/42") Read more
     ```
+
+    The paragraph still goes in the unnamed slot. If you leave out the
+    link, the footer shows the fallback content, “No actions available”.

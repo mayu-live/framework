@@ -1,0 +1,53 @@
+%head
+  %title App structure
+
+%article
+  :markdown
+    # App structure
+
+    Here's what a small blog might look like:
+
+    ```
+    mayu.toml
+    app/
+      root.haml
+      root.css
+      components/
+        Header.haml
+      models/
+        Post.rb
+      pages/
+        +layout.haml
+        +page.haml
+        posts/
+          +page.haml
+          PostCard.haml
+          [id]/
+            +page.haml
+    ```
+
+    `mayu.toml` contains the configuration for your app, including which
+    port to run the server on. Your code lives in `app/`.
+
+    ## Where do the pages go?
+
+    Start with `app/root.haml`. It's the outermost component and usually
+    contains `%head`, `%body` and a `%slot` for the rest of the app.
+
+    Mayu looks for pages in `app/pages/`. In our blog, `+page.haml` is
+    the home page and `posts/+page.haml` lists the posts at `/posts`.
+    Both pages share the layout in `app/pages/+layout.haml`.
+
+    See [Routing](/docs/routing) for how to add a page for each post.
+
+    ## Where does everything else go?
+
+    If you only use `PostCard.haml` on the posts page, put it next to
+    that page. You can keep `PostCard.css`, `PostCard.test.rb` and any
+    images it uses there too. None of these files add a route.
+
+    If you start using the card on the home page too, you might want to
+    move it to `app/components/`. It's up to you. Directories like
+    `components/`, `models/` and `lib/` are just a way to organize your code.
+
+    See [Modules](/docs/modules) for how to use one file from another.

@@ -1,0 +1,97 @@
+%head
+  %title Modules
+
+%article
+  :markdown
+    # Modules
+
+    In Mayu, each file in your app is a module. It can be a component,
+    a Ruby file, a stylesheet or even an image.
+
+    You use `import()` to get a value from another module. What you get
+    depends on the type of file you import.
+
+    ## Importing a component
+
+    Let's say you have a component for displaying a blog post.
+
+    **`app/pages/posts/PostCard.haml`**
+
+    ```haml
+    %article
+      %h2= $title
+    ```
+
+    Import it in the first `:ruby` filter and give it a name:
+
+    **`app/pages/posts/+page.haml`**
+
+    ```haml
+    :ruby
+      PostCard = import("./PostCard")
+
+    %PostCard(title="Hello world!")
+    ```
+
+    `./PostCard` looks next to the file you're importing from.
+    A path starting with `/` starts in `app/`, so you could also write
+    `import("/pages/posts/PostCard.haml")`. You can leave out the extension
+    when the path is unambiguous.
+
+    See [Slots](/docs/reusing-components) for how to pass content to the card.
+
+    ## Importing Ruby code
+
+    Each file has its own namespace. Defining a class in one file
+    doesn't make it available everywhere else.
+
+    **`app/models/Post.rb`**
+
+    ```ruby
+    class Post
+      def self.find(id)
+        new if id == "42"
+      end
+
+      def title
+        "Hello world!"
+      end
+    end
+
+    Default = Post
+    ```
+
+    `Default` is the constant you get when you import a Ruby file.
+    Here it gives us the `Post` class:
+
+    ```haml
+    :ruby
+      Post = import("/models/Post")
+
+    %h2= Post.find("42").title
+    ```
+
+    You can also ask for a constant by name. In this example,
+    `import("/models/Post", :Post)` gives you the same class.
+
+    ## Importing an image
+
+    Importing an image gives you an object with information about the image:
+
+    ```haml
+    :ruby
+      Cover = import("./cover.jpg")
+
+    %img{src: Cover.src, width: Cover.width, height: Cover.height, alt: "Book cover"}
+    ```
+
+    See [Images](/docs/images) and [Stylesheets](/docs/stylesheets) for more examples.
+
+    ## How does it work?
+
+    Mayu uses Klenod to follow the imports in your app and build a
+    dependency graph. That's why the path has to be a string literal.
+    Klenod needs to know which files you use before your code runs.
+
+    When you edit `PostCard.haml` in development, Mayu knows which pages
+    use it and can update them without reloading the whole app.
