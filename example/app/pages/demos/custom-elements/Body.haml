@@ -1,0 +1,10 @@
+:ruby
+  CelestialBody = import("./CelestialBody.tsx")
+
+:ruby
+  body = $body
+  satellites = @@bodies.select { it[:parent] == body[:name] }
+
+%CelestialBody{**body.except(:parent, :added), selected: body[:name] == @@selected || nil}
+  = satellites.map do |satellite|
+    %Self[satellite[:name]](body=satellite)

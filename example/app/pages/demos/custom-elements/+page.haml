@@ -1,78 +1,279 @@
 :ruby
   Heading = import("/components/Layout/Heading")
-  CustomElement = import("./CustomElement.tsx")
+  AnimatedNumber = import("/components/UI/AnimatedNumber/AnimatedNumber")
+  Button = import("/components/Form/Button")
+  Link = import("/components/UI/Link")
+  SolarSystem = import("./SolarSystem.tsx")
+  Body = import("./Body")
+  BodyTag = import("./BodyTag")
 
-  COLORS = %w[red blue green purple teal]
+  # The periods are real, in days. The sizes and distances are not.
+  BODIES = [
+    {name: "Sun", kind: "star", color: "#ffc94d", size: 9},
+    {name: "Mercury", kind: "planet", parent: "Sun", color: "#b9a99a", size: 1.8, distance: 10, period: 88},
+    {name: "Venus", kind: "planet", parent: "Sun", color: "#f0c987", size: 3, distance: 16, period: 225},
+    {name: "Earth", kind: "planet", parent: "Sun", color: "#4f9dff", size: 3.4, distance: 24, period: 365},
+    {name: "Moon", kind: "moon", parent: "Earth", color: "#dcdce4", size: 1.1, distance: 3.4, period: 27.3},
+    {name: "Mars", kind: "planet", parent: "Sun", color: "#ee6a45", size: 2.5, distance: 32, period: 687},
+    {name: "Jupiter", kind: "planet", parent: "Sun", color: "#dfae86", size: 6, distance: 41.5, period: 4333},
+    {name: "Ganymede", kind: "moon", parent: "Jupiter", color: "#c3b5a5", size: 1.1, distance: 4.6, period: 7.2},
+    {name: "Callisto", kind: "moon", parent: "Jupiter", color: "#9b8f9f", size: 1, distance: 6.1, period: 16.7},
+  ].freeze
+
+  NEW_MOONS = {
+    "Biscuit" => "#f2b36b",
+    "Pebble" => "#a8b5c4",
+    "Olive" => "#b5d44c",
+    "Plum" => "#c58cf0",
+    "Button" => "#ff8fb3",
+    "Minty" => "#7fe3c4",
+    "Pickle" => "#7ccf63",
+    "Marble" => "#e8e4f5",
+  }.freeze
+
+  MAX_MOONS = 3
+  MAX_SPEED = 20
 
   def initialize
-    @color = COLORS.first
+    @bodies = BODIES
+    @selected = "Earth"
+    @speed = 5
   end
 
-  def set_color(e)
-    @color = e.dig(:currentTarget, :value).to_s
+  # The event comes from a CelestialBody and bubbles up to the SolarSystem.
+  def handle_body_select(e)
+    e => {detail: {name:}}
+    select(name)
+  end
+
+  def handle_tag_click(e)
+    e => {currentTarget: {value: name}}
+    select(name)
+  end
+
+  def handle_speed(e)
+    @speed = e.dig(:currentTarget, :value).to_i.clamp(0, MAX_SPEED)
+  end
+
+  def handle_add_moon
+    return unless room_for_moon?
+
+    name, color = next_moon
+    parent = selected
+    tiny = parent[:kind] == "moon"
+    outermost = satellites.map { it[:distance] }.max
+    gap = tiny ? 0.7 : 1.4
+
+    @bodies += [{
+      name:,
+      color:,
+      kind: "moon",
+      parent: parent[:name],
+      size: tiny ? 0.6 : 1.1,
+      distance: ((outermost || parent[:size] / 2.0) + gap).round(2),
+      period: (tiny ? 6 : 12) + satellites.size * 7,
+      added: true
+    }]
+  end
+
+  def handle_remove
+    return unless selected[:added]
+
+    name, parent = selected.values_at(:name, :parent)
+    @bodies = @bodies.reject { it[:name] == name || it[:parent] == name }
+    @selected = parent
+  end
+
+  private
+
+  def select(name)
+    @selected = name if find(name)
+  end
+
+  def find(name) = @bodies.find { it[:name] == name }
+
+  def selected = find(@selected)
+
+  def satellites = @bodies.select { it[:parent] == @selected }
+
+  def next_moon = NEW_MOONS.find { |name, _| !find(name) }
+
+  # Moons can have moons, but those can't.
+  def room_for_moon?
+    parent = find(selected[:parent]) or return false
+    parent[:kind] != "moon" && satellites.size < MAX_MOONS && !next_moon.nil?
+  end
+
+  def with_article(name) = %w[Sun Moon].include?(name) ? "the #{name}" : name
+
+  def satellite_label
+    noun = selected[:kind] == "star" ? "planet" : "moon"
+    satellites.size == 1 ? noun : "#{noun}s"
   end
 
 %head
   %title Custom elements
 
 %article
-  %Heading(level=2)
-    Custom elements
+  %Heading(level=2) Custom elements
 
-  %p This is a custom element:
-  %CustomElement(color=@color)
+  %p
+    Every planet and moon here is a custom element, nested in the one it
+    orbits. The browser moves them. The server decides which ones there are,
+    and when you add a moon, it sends the new element to the page.
 
-  %p And these buttons are server side:
+  = H.context(bodies: @bodies, selected: @selected, select: H.callback(self, :handle_tag_click)) do
+    .demo
+      %SolarSystem.system(speed=@speed onbodyselect=handle_body_select)
+        %Body{body: @bodies.first}
 
-  %fieldset
-    %legend Server-side controls:
-    = COLORS.map do |color|
-      %label
-        %input(type="radio" value=color onchange=set_color){ checked: @color == color }
-        %span= color
-    %label
-      %input(type="color" value=@color oninput=set_color colorspace="display-p3")
-      %span Choose color
+      .panel
+        .details
+          %Heading.name(level=3)= @selected
+          %p
+            = if selected[:period]
+              = "Orbits #{with_article(selected[:parent])} in "
+              %AnimatedNumber{value: selected[:period]}
+              = " days, with "
+            = else
+              = "The star of the show, with "
+            %AnimatedNumber{value: satellites.size}
+            = " #{satellite_label}."
+
+        .actions
+          %Button(type="button" onclick=handle_add_moon){disabled: !room_for_moon?} Add a moon
+          = if selected[:added]
+            %Button(type="button" onclick=handle_remove)= "Remove #{@selected}"
+
+        .speed
+          %label(for="speed") Speed
+          %input(id="speed" type="range" min=0 max=MAX_SPEED step=1 oninput=handle_speed){value: @speed}
+          %output(for="speed")= @speed.zero? ? "Paused" : "#{@speed} days/s"
+
+        .outline
+          %code= "<SolarSystem speed=\"#{@speed}\">"
+          %ul
+            %BodyTag{body: @bodies.first}
+
+  %Heading(level=3) How they work together
+
+  %ul
+    %li
+      %strong> Server to element:
+      the speed slider is handled on the server, which sets the
+      %code<> speed
+      attribute on
+      %code< SolarSystem
+      \.
+    %li
+      %strong> Element to element:
+      %code> SolarSystem
+      sets a CSS custom property,
+      %code< --day
+      \. It is inherited through every slot and shadow root, and each
+      %code<> CelestialBody
+      works out its position from it.
+    %li
+      %strong> Element to server:
+      clicking a body dispatches a
+      %code<> bodyselect
+      event, which bubbles up to
+      %code<> onbodyselect
+      on the
+      %code< SolarSystem
+      \.
+
+  %Heading(level=3) Others on this site
+
+  %p
+    The menu on this page is a custom element too, and so are the numbers that
+    count up or down when you select another planet.
+
+  %ul
+    %li
+      %Link(href="/demos/tree/app/components/Layout/SiteMenu.tsx")> SiteMenu
+      wraps the menu. On small screens the menu is a popover, and the element
+      closes it when you follow a link.
+    %li
+      %Link(href="/demos/tree/app/components/UI/AnimatedNumber/NumberTween.tsx")> NumberTween
+      animates a number when its value changes.
+    %li
+      %Link(href="/demos/tree/app/pages/demos/tree/ColumnKeys.tsx")> ColumnKeys
+      adds arrow keys to the columns in the
+      %Link(href="/demos/tree")< app tree
+      \.
 
 :css
-  fieldset {
-    border: 2px solid #999;
-    display: grid; justify-content: start;
-    gap: 1em;
-  }
-
-  label {
+  .demo {
     display: grid;
-    grid-template-columns: auto 1fr;
-    gap: .5em;
-    align-items: center;
-    cursor: pointer;
+    gap: 1.5rem;
+    margin-block: 1.5rem;
   }
 
-  input {
-    &[type="radio"] {
-      margin: 0;
-    }
+  .system {
+    /* Also set here, to keep the space until the element is defined. */
+    aspect-ratio: 1;
+    border-radius: var(--radius);
+    background: radial-gradient(circle, var(--navy), var(--navy-deep) 70%);
+  }
 
-    &[type="color"] {
-      all: unset;
+  .panel {
+    display: grid;
+    align-content: start;
+    gap: 1.25rem;
+    min-width: 0;
+  }
 
-      display: block;
-      width: 1.4em;
-      aspect-ratio: 1;
-      border: 1px solid #0006;
-      border-radius: 2px;
+  .name {
+    margin: 0;
+  }
 
-      &::-webkit-color-swatch-wrapper {
-        padding: 0;
-      }
+  .details p {
+    margin: .5rem 0 0;
+  }
 
-      &::-moz-color-swatch {
-        border: none;
-      }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+  }
 
-      &::-webkit-color-swatch {
-        border: none;
-      }
+  .speed {
+    display: grid;
+    grid-template-columns: auto 1fr 5.5rem;
+    align-items: center;
+    gap: .75rem;
+  }
+
+  .speed input {
+    min-width: 0;
+  }
+
+  .speed output {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .outline {
+    overflow-x: auto;
+    font-family: var(--font-mono);
+    font-size: .75rem;
+    white-space: nowrap;
+  }
+
+  .outline code {
+    padding: 0;
+    background: none;
+    font-size: inherit;
+  }
+
+  .outline ul {
+    margin: 0;
+    padding: 0 0 0 .5rem;
+    list-style: none;
+  }
+
+  @container main (min-width: 48rem) {
+    .demo {
+      grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
     }
   }

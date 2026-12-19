@@ -1,0 +1,107 @@
+/* Every body is a point without a size, in the middle of what it orbits.
+   Everything else is placed around that point. */
+:host {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+}
+
+.orbit {
+  /* The fallbacks matter: a nested body would inherit these otherwise. */
+  --size: 1;
+  --distance: 0;
+  --period: 1;
+  --angle: calc(var(--day, 0) / var(--period) * -360deg);
+}
+
+.path,
+button {
+  position: absolute;
+  box-sizing: border-box;
+  translate: -50% -50%;
+  border-radius: 50%;
+}
+
+.path {
+  width: calc(var(--distance) * 2em);
+  aspect-ratio: 1;
+  border: 1px solid rgb(255 255 255 / 16%);
+  pointer-events: none;
+}
+
+.position {
+  position: absolute;
+  /* Out to the orbit and upright again, so the label stays readable. */
+  transform: rotate(var(--angle)) translateX(calc(var(--distance) * 1em))
+    rotate(calc(var(--angle) * -1));
+}
+
+button {
+  width: calc(var(--size) * 1em);
+  aspect-ratio: 1;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--color);
+  font-size: inherit;
+  cursor: pointer;
+  transition: scale 500ms cubic-bezier(0.3, 1.6, 0.6, 1);
+
+  @starting-style {
+    scale: 0;
+  }
+
+  /* Small moons are easier to hit with some room around them. */
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -5px;
+    border-radius: 50%;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 4px;
+  }
+}
+
+:host([kind="star"]) button {
+  box-shadow: 0 0 5em color-mix(in oklab, var(--color) 60%, transparent);
+}
+
+/* The half that faces the star is lit. */
+:host([kind="planet"]) button {
+  background: linear-gradient(
+    calc(var(--angle) - 90deg),
+    color-mix(in oklab, var(--color) 35%, #000) 42%,
+    var(--color) 58%
+  );
+}
+
+:host([selected]) button::after {
+  outline: 2px solid #fff;
+}
+
+.label {
+  position: absolute;
+  top: calc(var(--size) * 0.5cqi + 8px);
+  translate: -50%;
+  color: #fff;
+  font-size: 0.8rem;
+  line-height: 1.2;
+  text-shadow: 0 0 4px #000;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+}
+
+:host([selected]) .label,
+button:is(:hover, :focus-visible) ~ .label {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button {
+    transition: none;
+  }
+}

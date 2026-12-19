@@ -1,0 +1,52 @@
+:ruby
+  # One element in the outline of the page's custom elements, with the ones
+  # nested in it below. The selected one also shows the attributes that decide
+  # how it looks and moves.
+
+:ruby
+  name = $body[:name]
+  selected = name == @@selected
+  satellites = @@bodies.select { it[:parent] == name }
+  shown = selected ? $body.slice(:name, :size, :distance, :period) : {name:}
+  attributes = shown.map { |key, value| "#{key}=\"#{value}\"" }.join("\n  ")
+
+%li
+  %button(type="button" value=name onclick=@@select){aria: {pressed: selected.to_s}}
+    = "<CelestialBody #{attributes}>"
+  = unless satellites.empty?
+    %ul
+      = satellites.map do |satellite|
+        %Self[satellite[:name]](body=satellite)
+
+:css
+  ul {
+    margin: 0 0 0 .5rem;
+    padding: 0 0 0 .75rem;
+    border-left: 1px solid var(--border-strong);
+    list-style: none;
+  }
+
+  button {
+    padding: .2rem .4rem;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    white-space: pre;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--accent-soft);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--accent);
+    }
+
+    &[aria-pressed="true"] {
+      background: var(--button-background);
+      color: var(--button-text);
+    }
+  }

@@ -1,0 +1,15 @@
+:host {
+  display: block;
+  aspect-ratio: 1;
+  container-type: inline-size;
+  overflow: clip;
+}
+
+/* One em is 1% of the width, for everything inside. */
+.space {
+  --day: 0;
+
+  position: relative;
+  height: 100%;
+  font-size: 1cqi;
+}
