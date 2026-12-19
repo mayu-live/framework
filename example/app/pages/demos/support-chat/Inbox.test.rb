@@ -68,8 +68,18 @@ def reply(screen, name, text, **)
     conversation(screen, name).get_by_css("form"),
     currentTarget: {dataset: {thread: id}, formData: {reply: text}}
   )
-  screen.settle
+  wait_for_answer(screen, name)
   chat
+end
+
+# A failed request is logged, and that can wait for the terminal. Then the
+# answer and the suggestions come after the page has settled.
+def wait_for_answer(screen, name)
+  screen.settle
+  Async::Task.current.with_timeout(1) do
+    sleep(0.001) while thread(screen, name).then { it.answering || it.suggestions.empty? }
+  end
+  screen.settle
 end
 
 def test_the_customer_who_writes_moves_to_the_top_of_the_list
