@@ -14,7 +14,7 @@ class Mayu::Build::Commands::TestTest < Minitest::Test
 
     assert_includes(
       output.string,
-      "One of: init, dev, test, build, start, routes, graph, transform"
+      "One of: init, dev, test, coverage, build, start, routes, graph, transform"
     )
   end
 

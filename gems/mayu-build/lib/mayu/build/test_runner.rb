@@ -9,18 +9,19 @@ require_relative "../test/minitest_adapter"
 module Mayu
   module Build
     class TestRunner
-      def initialize(root:, worker_command:, output: $stdout, error_output: $stderr, **options)
+      def initialize(root:, worker_command:, output: $stdout, error_output: $stderr, coverage: nil, **options)
         @root = root
         @worker_command = worker_command
         @output = output
         @error_output = error_output
+        @coverage = coverage
         @options = options
       end
 
       def call
         ::Klenod::Test::Runner.new(
           context: -> { configuration.context },
-          execute: method(:execute),
+          execute: coverage ? method(:execute_with_coverage) : method(:execute),
           worker_command:,
           output:,
           error_output:,
@@ -31,10 +32,18 @@ module Mayu
 
       private
 
-      attr_reader :root, :worker_command, :output, :error_output, :options
+      attr_reader :root, :worker_command, :output, :error_output, :coverage, :options
 
       def configuration
         Configuration.new(root:, mode: :development)
+      end
+
+      def execute_with_coverage(context, test_paths)
+        plugin = context.graph.plugins.find { it.is_a?(::Klenod::Test::Plugin) }
+
+        ::Klenod::Test::CoverageRunner.new(context:, plugin:, config: coverage, output:).call do
+          execute(context, test_paths)
+        end
       end
 
       def execute(context, test_paths)

@@ -173,6 +173,15 @@ Run application tests from the application directory:
 Without `--run`, `mayu test` watches the application and reruns affected tests.
 Application tests are colocated with their components as `*.test.rb` files.
 
+Measure how much of the application the tests cover:
+
+    bin/mayu coverage
+    bin/mayu coverage --report partial --minimum 90
+
+Reports are `brief` (the default), `partial`, `full`, `markdown` or `quiet`. The
+command fails when the total is below `--minimum`. Files that no test loads are
+not part of the report.
+
 # Features
 
 Most of these features are implemented, however, there are lots of sneaky bugs.

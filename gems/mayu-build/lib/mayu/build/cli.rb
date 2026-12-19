@@ -13,6 +13,7 @@ require "mayu/version"
 require_relative "commands/init"
 require_relative "commands/dev"
 require_relative "commands/test"
+require_relative "commands/coverage"
 require_relative "commands/build"
 require_relative "commands/start"
 require_relative "commands/routes"
@@ -32,6 +33,7 @@ module Mayu
             "init" => Commands::Init,
             "dev" => Commands::Dev,
             "test" => Commands::Test,
+            "coverage" => Commands::Coverage,
             "build" => Commands::Build,
             "start" => Commands::Start,
             "routes" => Commands::Routes,
