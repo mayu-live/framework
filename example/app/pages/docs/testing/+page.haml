@@ -1,0 +1,118 @@
+%head
+  %title Testing
+
+%article
+  :markdown
+    # Testing
+
+    A test renders a component on the server, without a browser, and then
+    looks at the page or at the component's state.
+
+    ## Writing a test
+
+    Tests live next to the component, in a file that ends with `.test.rb`.
+    Every method that starts with `test_` is a test, and the assertions are
+    the ones from Minitest.
+
+    ```ruby
+    Counter = import("./Counter.haml")
+
+    def test_counts_clicks
+      screen = render(Counter)
+
+      screen.get_by_role(:button, name: "Add one").click
+
+      assert(screen.has_text?("Count: 1"))
+    end
+    ```
+
+    ## Running tests
+
+    ```sh
+    bin/mayu test        # watches and runs the tests again when files change
+    bin/mayu test --run  # runs once and exits
+    ```
+
+    ## Finding elements
+
+    Find elements by role, by text or with a CSS selector:
+
+    ```ruby
+    screen.get_by_role(:button, name: "Send")
+    screen.get_by_text(/still on version/)
+    screen.get_all_by_css("[role=listitem]")
+    ```
+
+    * `get_by_…` returns one element, and fails unless there is exactly one.
+    * `get_all_by_…` returns a list, and fails when it is empty.
+    * `query_by_…` and `query_all_by_…` return `nil` or an empty list instead.
+    * `has_role?`, `has_text?` and `has_css?` return true or false.
+
+    An element has the same methods, and they search inside it:
+
+    ```ruby
+    row = screen.get_by_css("[role=listitem]")
+    row.get_by_css("button").click
+    row.text
+    row["aria-current"]
+    ```
+
+    ## Events
+
+    `click`, `input` and `type` do what a user would:
+
+    ```ruby
+    screen.get_by_role(:textbox, name: "Search").type("pika")
+    ```
+
+    `fire_event` sends any other event, with the payload that the handler
+    expects:
+
+    ```ruby
+    screen.fire_event(:submit, screen.get_by_css("form"), currentTarget: {formData: {title: "Buy milk"}})
+    ```
+
+    Each of these waits until the handler has finished and the page has
+    updated.
+
+    ## State and methods
+
+    `get_component` gives a handle for a component on the page. Use it to
+    read state, or to call a method that a timer would call:
+
+    ```ruby
+    game = screen.get_component(SnakeGame)
+
+    game.instance!.handle_tick
+    screen.settle
+
+    assert_equal([16, 7], game.state(:snake).first)
+    ```
+
+    `screen.settle` updates the page after a change that didn't come from
+    an event.
+
+    ## Background work
+
+    `settle` doesn't wait for tasks that a handler starts with `Async`. When
+    a handler answers later, wait for the state that it ends with:
+
+    ```ruby
+    Async::Task.current.with_timeout(1) do
+      sleep(0.001) while inbox.state(:threads).first.answering
+    end
+    screen.settle
+    ```
+
+    ## Refs and dialogs
+
+    There is no browser, so the page records these instead:
+
+    * `screen.element_calls` has the methods called through `ref.current`, as
+      `{node:, method:, args:}`.
+    * `screen.dialogs` has what `browser.alert`, `browser.confirm` and
+      `browser.prompt` showed.
+
+    ```ruby
+    assert_equal(["reset", "focus"], screen.element_calls.map { it[:method] })
+    ```
