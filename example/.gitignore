@@ -2,6 +2,7 @@
 /.mayu
 /*.mayu-bundle
 /tmp
+/coverage
 
 *.ipc
 .DS_store

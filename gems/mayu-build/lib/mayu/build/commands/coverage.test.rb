@@ -10,12 +10,12 @@ require_relative "../cli"
 
 class Mayu::Build::Commands::CoverageTest < Minitest::Test
   def test_worker_command_reenters_mayu_with_the_same_options
-    command = Mayu::Build::Commands::Coverage.new(["--report", "full", "--minimum", "90"])
+    command = Mayu::Build::Commands::Coverage.new(["--report", "html", "--minimum", "90"])
     ruby, executable, *arguments = command.send(:worker_command)
 
     assert_equal(RbConfig.ruby, ruby)
     assert_equal("mayu", File.basename(executable))
-    assert_equal(["coverage", "--report", "full", "--minimum", "90"], arguments)
+    assert_equal(["coverage", "--report", "html", "--minimum", "90"], arguments)
   end
 
   def test_rejects_invalid_options
@@ -24,12 +24,10 @@ class Mayu::Build::Commands::CoverageTest < Minitest::Test
   end
 
   def test_reports_uncovered_lines_in_the_original_haml
-    status, output = run_coverage("--report", "partial")
+    status, output = run_coverage
 
     assert_equal(0, status, output)
-    assert_includes(output, "Counter.haml")
-    assert_includes(output, "@count = 100")
-    assert_includes(output, "1 files checked")
+    assert_match(/^  Counter\.haml .+  7$/, output)
   end
 
   def test_fails_below_the_minimum

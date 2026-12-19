@@ -176,11 +176,14 @@ Application tests are colocated with their components as `*.test.rb` files.
 Measure how much of the application the tests cover:
 
     bin/mayu coverage
-    bin/mayu coverage --report partial --minimum 90
+    bin/mayu coverage --report html
 
-Reports are `brief` (the default), `partial`, `full`, `markdown` or `quiet`. The
-command fails when the total is below `--minimum`. Files that no test loads are
-not part of the report.
+The default report is a table of the files with uncovered lines. `--report html`
+writes `coverage/index.html`, where each file opens to show its source. Files
+that no test loads are listed separately and are not part of the total.
+
+Use `--minimum 90` to fail when the total is below 90%, and `--report quiet` to
+print no report.
 
 # Features
 
