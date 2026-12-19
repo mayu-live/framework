@@ -36,6 +36,20 @@ class Mayu::SitemapTest < Minitest::Test
     )
   end
 
+  def test_excludes_paths_that_match_a_regexp
+    {
+      /draft/ => %w[/ /admin /docs],
+      %r{\A/docs} => %w[/ /admin],
+      ["/admin", /draft-\w+\z/] => %w[/ /docs]
+    }.each do |exclude, expected|
+      sitemap = Mayu::Sitemap.new("https://app.example", exclude:)
+      %w[/ /admin /docs /docs/draft-a].each { sitemap.add(it) }
+      paths = sitemap.to_xml.scan(%r{<loc>https://app\.example(.*?)</loc>}).flatten
+
+      assert_equal(expected, paths, exclude.inspect)
+    end
+  end
+
   def test_exclude_can_be_one_pattern
     sitemap = Mayu::Sitemap.new("https://app.example", exclude: "/admin").add("/admin").add("/")
 

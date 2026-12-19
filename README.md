@@ -539,6 +539,13 @@ the other ones yourself.
 
 Write a backslash before any of `(){}:*+?` to match the character itself.
 
+You can also use a `Regexp`. It can match anywhere in the path, so add `\A`
+and `\z` if it should match the whole path:
+
+```ruby
+exclude: ["/admin/:path*", /draft/]
+```
+
 `request.origin` is the `public_origin` from `mayu.toml`, or the origin of
 the request if you haven't set one.
 

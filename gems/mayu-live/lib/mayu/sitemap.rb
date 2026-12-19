@@ -23,11 +23,12 @@ module Mayu
     class TooManyURLsError < StandardError
     end
 
-    # `exclude` is a PathPattern, or an array of them, for paths to leave out.
-    # "/admin/:path*" leaves out /admin and everything below it.
+    # `exclude` is a PathPattern string or a Regexp, or an array of them, for
+    # paths to leave out. "/admin/:path*" leaves out /admin and everything
+    # below it. A Regexp can match anywhere in the path.
     def initialize(origin, exclude: [])
       @origin = RequestOrigin.normalize(origin)
-      @exclude = Array(exclude).map { PathPattern.new(it) }
+      @exclude = Array(exclude).map { it.is_a?(Regexp) ? it : PathPattern.new(it) }
       @urls = {}
     end
 
