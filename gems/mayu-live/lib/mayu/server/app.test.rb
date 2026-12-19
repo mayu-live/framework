@@ -173,6 +173,41 @@ class Mayu::Server::AppTest < Minitest::Test
     assert_nil(response)
   end
 
+  def test_pages_redirect_to_the_path_without_a_trailing_slash
+    {
+      "/docs/" => "/docs",
+      "/docs/?a=1&b=/" => "/docs?a=1&b=/",
+      "/docs/state//" => "/docs/state",
+      "//evil.example/" => "/evil.example",
+      "//" => "/"
+    }.each do |path, location|
+      %w[GET HEAD].each do |method|
+        response = dispatch_to(Match.new(Page, nil, {}), method, path)
+
+        assert_equal(308, response.status, path)
+        assert_equal(location, response.headers["location"], path)
+      end
+    end
+  end
+
+  def test_only_pages_with_a_trailing_slash_redirect
+    page = Match.new(Page, nil, {})
+    app = Mayu::Server::App.allocate
+    redirect = ->(match, path) do
+      app.instance_variable_set(:@environment, Environment.new(provider_for(match)))
+      app.send(:trailing_slash_redirect, Request.new("GET", path, {}, ""))
+    end
+
+    assert_nil(redirect.call(page, "/"))
+    assert_nil(redirect.call(page, "/?a=/"))
+    assert_nil(redirect.call(page, "/docs"))
+    assert_nil(redirect.call(nil, "/missing/"))
+    assert_equal(
+      200,
+      dispatch_to(Match.new(nil, Handler, {}), "GET", "/api/?format=json").status
+    )
+  end
+
   def test_unsupported_handler_methods_return_405
     response = dispatch("DELETE", "/api/42", {"accept" => "application/json"})
 
@@ -775,6 +810,12 @@ class Mayu::Server::AppTest < Minitest::Test
     [stored, response]
   end
 
+  def dispatch_to(match, method, path)
+    app = Mayu::Server::App.allocate
+    app.instance_variable_set(:@environment, Environment.new(provider_for(match)))
+    app.dispatch(Request.new(method, path, {"accept" => "*/*"}, ""))
+  end
+
   def robots_txt_response(provider)
     app = Mayu::Server::App.allocate
     app.instance_variable_set(:@environment, Environment.new(provider))
@@ -787,11 +828,11 @@ class Mayu::Server::AppTest < Minitest::Test
     app.dispatch(Request.new("GET", "/favicon.ico", headers, ""))
   end
 
-  def provider
+  def provider = provider_for(Match.new(Page, Handler, {"id" => "42"}))
+
+  def provider_for(match)
     router = Module.new
-    router.define_singleton_method(:match) do |_path|
-      Match.new(Page, Handler, {"id" => "42"})
-    end
+    router.define_singleton_method(:match) { |_path| match }
     exports = Module.new
     exports.const_set(:Default, router)
     Provider.new(exports)

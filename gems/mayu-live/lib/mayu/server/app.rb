@@ -96,6 +96,8 @@ module Mayu
           handle_session_event(request, $~[:session_id])
         in _ if response = handle_provider_route(request)
           response
+        in method: "GET" | "HEAD" if response = trailing_slash_redirect(request)
+          response
         in method: "GET" | "HEAD" | "POST" if page_request?(request)
           handle_session_start(request)
         else
@@ -240,6 +242,19 @@ module Mayu
         return true if page_route?(Klenod::Router.new(provider).match(request.path))
 
         browser_navigation?(request)
+      end
+
+      # The router ignores a trailing slash, so a page would otherwise be
+      # served from two URLs. Extra leading slashes are dropped as well,
+      # because a browser reads a location like //example.com as another site.
+      def trailing_slash_redirect(request)
+        path, separator, query = request.path.partition("?")
+        return if path == "/" || !path.end_with?("/")
+
+        provider = @environment.module_provider
+        return unless provider && page_route?(Klenod::Router.new(provider).match(path))
+
+        response(308, location: "/#{path.gsub(%r{\A/+|/+\z}, "")}#{separator}#{query}")
       end
 
       # Whether the route has a page, without loading it. Loading can fail,
