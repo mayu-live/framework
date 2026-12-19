@@ -2,6 +2,7 @@
 
 require_relative "query_params"
 require_relative "request_uri"
+require_relative "sitemap"
 
 module Mayu
   # Base class for Klenod `+route.rb` handlers. It is intentionally small: the
@@ -19,8 +20,20 @@ module Mayu
     end
 
     Request =
-      Data.define(:method, :path, :headers, :body, :params, :query) do
-        def self.from_async(request, params: {})
+      Data.define(:method, :path, :headers, :body, :params, :query, :origin_resolver, :page_paths_resolver) do
+        # The resolvers are called when a handler asks for their value, so
+        # other handlers neither pay for it nor fail because of it.
+        def initialize(origin_resolver: nil, page_paths_resolver: nil, **)
+          super
+        end
+
+        # The app's public origin, such as "https://example.com".
+        def origin = origin_resolver&.call
+
+        # The paths of all pages that don't take params, for a sitemap.
+        def page_paths = page_paths_resolver&.call || []
+
+        def self.from_async(request, params: {}, **resolvers)
           uri = RequestURI.parse(request.path)
           query = QueryParams.parse(uri.query).freeze
 
@@ -30,7 +43,8 @@ module Mayu
             headers: request.headers.to_h.freeze,
             body: request.read,
             params: params.transform_keys(&:to_sym).freeze,
-            query:
+            query:,
+            **resolvers
           )
         end
       end

@@ -35,4 +35,21 @@ class Mayu::RouteTest < Minitest::Test
     assert_equal("/api/books/%5B42%5D", wrapped.path)
     assert_equal({"filter[a]" => "1"}, wrapped.query)
   end
+
+  def test_resolves_the_origin_and_page_paths_only_when_asked
+    request = FakeRequest.new("GET", "/sitemap.xml", {}, nil)
+    calls = []
+
+    wrapped =
+      Mayu::Route::Request.from_async(
+        request,
+        origin_resolver: -> { calls.push(:origin) && "https://app.example" },
+        page_paths_resolver: -> { calls.push(:page_paths) && ["/"] }
+      )
+
+    assert_empty(calls)
+    assert_equal("https://app.example", wrapped.origin)
+    assert_equal(["/"], wrapped.page_paths)
+    assert_equal(%i[origin page_paths], calls)
+  end
 end

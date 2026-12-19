@@ -100,6 +100,17 @@ module Mayu
       # decoded exactly once: `[name]` gets "a b" for "a%20b".
       public def match(path) = route(:match, parse(path).path)
 
+      # The URL paths of the pages that can be visited without knowing any
+      # params. Slot pages and intercepting routes have no URL of their own.
+      public def page_paths
+        router
+          .routes
+          .select { |route| route.page_module_id && route.segments.all? { %i[static group].include?(it.kind) } }
+          .map { |route| "/#{route.segments.filter_map(&:path_part).map { URI.encode_uri_component(it) }.join("/")}" }
+          .uniq
+          .sort
+      end
+
       private
 
       def parse(path)

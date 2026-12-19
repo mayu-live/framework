@@ -296,7 +296,12 @@ module Mayu
         status, headers, body =
           handler.new.public_send(
             method,
-            Route::Request.from_async(request, params: match.params)
+            Route::Request.from_async(
+              request,
+              params: match.params,
+              origin_resolver: -> { request_origin(request) },
+              page_paths_resolver: -> { Klenod::Router.new(provider).page_paths }
+            )
           )
         # Rack-style header arrays (especially Set-Cookie) represent separate
         # fields. Protocol headers require each field's value to be a string.

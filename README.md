@@ -504,6 +504,50 @@ Header values may be strings or arrays of strings. Each array entry becomes a
 separate header field, so `"set-cookie" => [cookie_a, cookie_b]` preserves both
 cookies.
 
+### Sitemap
+
+Mayu doesn't add a sitemap on its own. Create one with a route handler, and
+`Mayu::Sitemap` writes the XML:
+
+```ruby
+# app/pages/sitemap.xml/+route.rb
+def GET(request)
+  sitemap = Mayu::Sitemap.new(request.origin, exclude: "/admin/:path*")
+
+  request.page_paths.each { sitemap.add(it) }
+
+  Post.each do |post|
+    sitemap.add("/posts/#{post.id}", lastmod: post.updated_at)
+  end
+
+  sitemap.to_response
+end
+```
+
+`request.page_paths` has the paths of all pages that don't take params. Add
+the other ones yourself.
+
+`exclude` takes a pattern, or an array of them, for paths to leave out:
+
+| Pattern           | Matches                                    |
+| ----------------- | ------------------------------------------ |
+| `/blog/:slug`     | `/blog/a`, but not `/blog` or `/blog/a/b`  |
+| `/blog/:slug?`    | `/blog` and `/blog/a`                      |
+| `/blog/:slug*`    | `/blog`, `/blog/a` and `/blog/a/b`         |
+| `/blog/:slug+`    | `/blog/a` and `/blog/a/b`, but not `/blog` |
+| `/blog/:id(\\d+)` | `/blog/42`, but not `/blog/a`              |
+
+Write a backslash before any of `(){}:*+?` to match the character itself.
+
+`request.origin` is the `public_origin` from `mayu.toml`, or the origin of
+the request if you haven't set one.
+
+Search engines find the sitemap if you add it to `app/robots.txt`:
+
+```
+Sitemap: https://example.com/sitemap.xml
+```
+
 ## Internationalization
 
 Put a component's translations in TOML files next to it, one for each language

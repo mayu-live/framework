@@ -288,6 +288,26 @@ class Mayu::Klenod::RouterTest < Minitest::Test
     end
   end
 
+  def test_lists_the_paths_of_pages_without_params
+    Dir.mktmpdir("mayu-klenod-router-paths") do |root|
+      pages = File.join(root, "app", "pages")
+      FileUtils.mkdir_p(pages)
+      File.write(File.join(root, "app", "root.haml"), "%slot\n")
+      File.write(File.join(pages, "+page.haml"), "%p Start\n")
+      File.write(File.join(pages, "+layout.haml"), "%slot\n")
+      ["(marketing)/about", "blåbär", "posts", "posts/[id]", "shop/[[...filters]]", "files/[...path]", "@modal/login", "posts/(.)photo"].each do |dir|
+        FileUtils.mkdir_p(File.join(pages, dir))
+        File.write(File.join(pages, dir, "+page.haml"), "%p Page\n")
+      end
+      FileUtils.mkdir_p(File.join(pages, "api"))
+      File.write(File.join(pages, "api", "+route.rb"), "def GET(_request) = [204, {}, nil]\n")
+
+      provider = Mayu::Build::Configuration.new(root:).development_provider
+
+      assert_equal(%w[/ /about /bl%C3%A5b%C3%A4r /posts], Mayu::Klenod::Router.new(provider).page_paths)
+    end
+  end
+
   def test_decodes_dynamic_and_catch_all_params_once
     Dir.mktmpdir("mayu-klenod-router-decode") do |root|
       pages = File.join(root, "app", "pages")
