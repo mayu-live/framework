@@ -1,5 +1,38 @@
 :ruby
   Heading = import("/components/Layout/Heading")
+  HighlightedCodeBlock = import("/components/UI/HighlightedCodeBlock")
+  Link = import("/components/UI/Link")
+
+  # The fonts that root.css imports.
+  SITE_FONTS = ["Fredoka", "Nunito Sans", "JetBrains Mono"]
+
+  IMPORT_SOURCE = <<~CSS
+    @import url("https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&display=swap");
+
+    h1 {
+      font-family: "Fredoka", "Fredoka Fallback", sans-serif;
+    }
+  CSS
+
+  # Shortened: there is one @font-face for each weight.
+  SERVED_SOURCE = <<~CSS
+    @font-face {
+      font-family: "Fredoka";
+      font-style: normal;
+      font-weight: 400;
+      font-display: swap;
+      src: url(/.mayu/assets/google_font_fredoka_normal_400.f11c168f71d81a83.ttf) format("truetype");
+    }
+
+    @font-face {
+      font-family: "Fredoka Fallback";
+      src: local("Arial");
+      size-adjust: 101.84%;
+      ascent-override: 95.64%;
+      descent-override: 23.17%;
+      line-gap-override: 0.00%;
+    }
+  CSS
 
   def initialize
     @font_size = 16
@@ -20,7 +53,45 @@
 %article
   %Heading(level=2) Fonts
 
-  %p This page loads the Roboto Condensed font from a local file.
+  %Heading(level=3) Google Fonts
+
+  %p
+    Import a stylesheet from Google Fonts with
+    %code<> @import
+    and Mayu downloads it, together with the font files it points to. They are
+    served from your own app with the rest of the assets, so your visitors'
+    browsers never contact Google. This site gets its fonts that way:
+
+  %ul.samples
+    = SITE_FONTS.map do |font|
+      %li[font]{style: { font_family: "\"#{font}\"" }}= font
+
+  %p You write this:
+
+  %HighlightedCodeBlock(language="css" filename="root.css")= IMPORT_SOURCE
+
+  %p And the browser gets this:
+
+  %HighlightedCodeBlock(language="css")= SERVED_SOURCE
+
+  %p
+    Mayu adds a similar font as a fallback, here Arial, and resizes it so that
+    the text doesn't jump as much when the real font has loaded. The font
+    metrics for this come from
+    %Link(href="https://github.com/seek-oss/capsize")< Capsize
+    \. To use the fallback, put it after the font in
+    %code< font-family
+    , like above.
+
+  %Heading(level=3) Local files
+
+  %p
+    Fonts can also be files in your app. Point to one with
+    %code<> url()
+    in a
+    %code<> @font-face
+    and it becomes an asset too. This is Roboto Condensed, from a file next to
+    this page:
 
   .display
     %p.roboto-condensed{
@@ -54,6 +125,17 @@
     font-family: "Roboto Condensed";
     margin: 0;
     line-height: 1.2em
+  }
+
+  .samples {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: .5rem 2rem;
+    margin: 1.5rem 0;
+    padding: 0;
+    list-style: none;
+    font-size: 1.75rem;
   }
 
   .display {
