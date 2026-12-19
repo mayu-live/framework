@@ -1,0 +1,78 @@
+%head
+  %title Testing cheatsheet
+
+%article
+  :markdown
+    # Testing cheatsheet
+
+    A short list of the methods for [testing](/docs/testing) components.
+
+    ## Running tests
+
+    ```sh
+    bin/mayu test        # watches and runs the tests again when files change
+    bin/mayu test --run  # runs once and exits
+    ```
+
+    ## Queries
+
+    | Method | No match | One match | Several matches |
+    | --- | --- | --- | --- |
+    | `get_by_…` | Raises | Element | Raises |
+    | `query_by_…` | `nil` | Element | Raises |
+    | `get_all_by_…` | Raises | Array | Array |
+    | `query_all_by_…` | `[]` | Array | Array |
+    | `has_…?` | `false` | `true` | `true` |
+
+    Call them on the screen, or on an element to search inside it.
+
+    * **By role**: `(role, name: nil)`, such as `(:button, name: "Send")`
+      * `get_by_role`
+      * `query_by_role`
+      * `get_all_by_role`
+      * `query_all_by_role`
+      * `has_role?`
+    * **By text**: `(text)`, such as `("Send")`
+      * `get_by_text`
+      * `query_by_text`
+      * `get_all_by_text`
+      * `query_all_by_text`
+      * `has_text?`
+    * **By CSS selector**: `(selector)`, such as `("[role=listitem]")`
+      * `get_by_css`
+      * `query_by_css`
+      * `get_all_by_css`
+      * `query_all_by_css`
+      * `has_css?`
+
+    `name:` and `text` can be a string or a regexp.
+    A string matches exactly, so `"Send"` only matches `"Send"` and not `"Send message"`,
+    but `/Send/` would.
+
+    `role` can be a symbol or a string, and `selector` should be a string.
+    They can't be regular expressions.
+
+    Use CSS selectors to find hidden elements.
+
+    ## Elements
+
+    | Method | What it does |
+    | --- | --- |
+    | `click` | Clicks the element |
+    | `input(value)` | Sets the value with one `input` event |
+    | `type(text)` | Adds the text with one `input` event per character |
+    | `text` | Returns the text |
+    | `["href"]` | Returns an attribute, or `nil` |
+
+    ## Screen
+
+    | Method | What it does |
+    | --- | --- |
+    | `fire_event(name, element, payload)` | Sends any event |
+    | `settle` | Waits for the page to update. Events do this for you, but calling a component's methods doesn't |
+    | `html` | Returns the HTML of the page |
+    | `get_component(Component)` | Returns a handle with `state(:name)`, `props` and `instance!` |
+    | `element_calls` | Lists the methods called through refs |
+    | `dialogs` | Lists the alerts, confirms and prompts |
+    | `confirm_answer = true` | Answers `browser.confirm`. The default is `false` |
+    | `prompt_answer = "text"` | Answers `browser.prompt`. The default is `nil` |

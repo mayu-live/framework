@@ -8,6 +8,12 @@
     A test renders a component on the server, without a browser, and then
     looks at the page or at the component's state.
 
+    For examples, look at the tests in the
+    [example app](https://github.com/mayu-live/framework/tree/main/example/app).
+    You can also
+    [search for the `.test.rb` files](https://github.com/search?q=repo%3Amayu-live%2Fframework+path%3A%2A.test.rb+AND+path%3Aexample%2Fapp&type=code)
+    on GitHub (if you are logged in).
+
     ## Writing a test
 
     Tests live next to the component, in a file that ends with `.test.rb`.
@@ -43,10 +49,13 @@
     screen.get_all_by_css("[role=listitem]")
     ```
 
-    * `get_by_…` returns one element, and fails unless there is exactly one.
-    * `get_all_by_…` returns a list, and fails when it is empty.
-    * `query_by_…` and `query_all_by_…` return `nil` or an empty list instead.
+    * `get_by_…` returns one element, and raises unless there is exactly one.
+    * `get_all_by_…` returns an array, and raises when there are no matches.
+    * `query_by_…` and `query_all_by_…` return `nil` or an empty array when
+      there are no matches.
     * `has_role?`, `has_text?` and `has_css?` return true or false.
+
+    The [cheatsheet](/docs/testing/cheatsheet) lists all the query methods, and the most common other ones.
 
     An element has the same methods, and they search inside it:
 
@@ -89,20 +98,43 @@
     assert_equal([16, 7], game.state(:snake).first)
     ```
 
-    `screen.settle` updates the page after a change that didn't come from
-    an event.
+    State updates are asynchronous, so they don't show up on the page immediately.
+
+    `click` and other events wait for the page to update,
+    but a method that you call yourself will not.
+
+    If you update the state by calling a method, call `screen.settle` after,
+    and the test will wait for the page to re-render.
+
+    You need `settle` when the test does what something other than the user would
+    do, such as a timer that ticks or a message that arrives.
 
     ## Background work
 
-    `settle` doesn't wait for tasks that a handler starts with `Async`. When
-    a handler answers later, wait for the state that it ends with:
+    Handlers run one at a time, so a slow handler makes the user's next click
+    wait. If the user should be able to continue in the meantime, do the slow
+    work in an `Async` task.
 
     ```ruby
+    def handle_ask
+      Async { @answer = fetch_answer }
+    end
+    ```
+
+    `click` and `settle` don't wait for the task, so wait for the state that it
+    sets, and then call `settle`:
+
+    ```ruby
+    screen.get_by_role(:button, name: "Ask").click
+
     Async::Task.current.with_timeout(1) do
-      sleep(0.001) while inbox.state(:threads).first.answering
+      sleep(0.001) until chat.state(:answer)
     end
     screen.settle
     ```
+
+    If the user doesn't need to continue, do the work in the handler instead.
+    Then `click` waits for it.
 
     ## Refs and dialogs
 
