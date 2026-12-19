@@ -15,6 +15,8 @@
 
 %head
   %title(template="%s – Mayu Live") Mayu Live
+  = if (origin = ENV["MAYU_PUBLIC_ORIGIN"])
+    %link{key: "canonical", rel: "canonical", href: "#{origin}#{$path}"}
   %meta(name="generator" value="https://github.com/mayu-live/framework/releases/tag/v#{Mayu::VERSION}")
   %meta(name="viewport" content="width=device-width, initial-scale=1")
 %body{style: { color_scheme: @theme == "system" ? nil : @theme }}
