@@ -48,9 +48,11 @@
     %slot
 
 :css
+  /* Small enough that the boxes on two lines of text don't touch. */
   .inline {
-    padding: .25em;
+    padding: .1em .3em;
+    font-size: .875em;
     background: light-dark(var(--surface-sunken), oklch(24% 0.03 var(--hue-navy)));
     border: var(--thin-border);
-    border-radius: 4px;
+    border-radius: 6px;
   }

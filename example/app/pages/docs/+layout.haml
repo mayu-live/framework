@@ -50,7 +50,8 @@
 
 %PageLayout
   %UnderConstruction(slot="after_heading" path=$path)
-  %slot
+  .prose
+    %slot
 
   %Breadcrumbs(slot="breadcrumbs" links=breadcrumb_links)
 
@@ -83,6 +84,22 @@
         %MenuItem{href: "/docs/deployment", active: $path == "/docs/deployment"} Deployment
         %MenuItem{href: "/docs/faq", active: $path == "/docs/faq"} Frequently asked questions
 :css
+  .prose {
+    line-height: 1.75;
+
+    :global(article > p) {
+      margin: 1.25em 0;
+    }
+
+    :global(article > :is(ul, ol) > li) {
+      margin: .5em 0;
+    }
+
+    :global(pre) {
+      line-height: 1.6;
+    }
+  }
+
   .layout {
     display: grid;
     height: 100%;
