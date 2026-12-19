@@ -53,7 +53,7 @@ export default function domHandlers(
       trees.forEach((tree, index) => setupTree(registry, roots[index], tree));
     },
     ReplaceChildren(id, childIds) {
-      replaceChildren(registry, id, childIds);
+      return replaceChildren(registry, id, childIds);
     },
     RemoveNode(id) {
       registry.deleteNode(id);

@@ -1,6 +1,10 @@
 import type NodeRegistry from "./node-registry";
 import type { NodeInfo } from "./node-registry";
+import { STYLESHEET_TIMEOUT } from "../protocol/constants";
 
+// Puts the new nodes in <head>, and removes the old ones once the new
+// stylesheets have loaded. The caller waits for the returned promise before
+// it changes <body>, so the old page stays as it was until then.
 function updateHead(
   registry: NodeRegistry,
   element: Element,
@@ -19,16 +23,25 @@ function updateHead(
     existingNodes.set(id, registry.getNode(id));
   });
 
-  // Remove nodes that are no longer needed
+  // Nodes that are no longer needed
+  const removedNodes = new Map<string, Node>();
   oldChildIds.forEach((id) => {
-    if (newChildIds.includes(id)) return;
-    if (!existingNodes.has(id)) return;
-    const nodeToRemove = existingNodes.get(id);
-    if (!nodeToRemove) return;
-    element.removeChild(nodeToRemove);
-    existingNodes.delete(id); // Ensure to remove from the map as well
-    registry.deleteNode(id);
+    const node = existingNodes.get(id);
+    if (!node || newChildIds.includes(id)) return;
+    removedNodes.set(id, node);
+    existingNodes.delete(id);
   });
+  const staleNodes = new Set(removedNodes.values());
+
+  // The sibling that stays. Moving a node just because a stale one is in
+  // between would make a stylesheet load again.
+  const nextSibling = (node: Node) => {
+    let next = node.nextSibling;
+    while (next && staleNodes.has(next)) next = next.nextSibling;
+    return next;
+  };
+
+  const stylesheets: Promise<void>[] = [];
 
   // Insert or move nodes to match the newChildIds order
   let lastInsertedNode: Element | null = null;
@@ -37,8 +50,14 @@ function updateHead(
 
     if (node) {
       // If the node exists but is not in the correct order, move it
-      if (lastInsertedNode && lastInsertedNode.nextSibling !== node) {
-        element.insertBefore(node, lastInsertedNode.nextSibling);
+      if (lastInsertedNode && nextSibling(lastInsertedNode) !== node) {
+        if (node.parentNode === element && canMoveBefore(element)) {
+          // A stylesheet that is moved with insertBefore loads again.
+          element.moveBefore(node, lastInsertedNode.nextSibling);
+        } else {
+          if (isStylesheet(node)) stylesheets.push(stylesheetLoaded(node));
+          element.insertBefore(node, lastInsertedNode.nextSibling);
+        }
       }
     } else {
       // If the node doesn't exist, insert it
@@ -65,7 +84,37 @@ function updateHead(
     lastInsertedNode = node;
   });
 
-  nodeInfo.childIds = newChildIds;
+  const removeStaleNodes = () => {
+    removedNodes.forEach((node, id) => {
+      element.removeChild(node);
+      registry.deleteNode(id);
+    });
+    nodeInfo.childIds = newChildIds;
+  };
+
+  if (stylesheets.length === 0) return removeStaleNodes();
+
+  return Promise.all(stylesheets).then(removeStaleNodes);
+}
+
+function isStylesheet(node: Node): node is HTMLLinkElement {
+  return node instanceof HTMLLinkElement && node.rel === "stylesheet";
+}
+
+// A stylesheet that fails or takes too long must not keep the page from
+// showing.
+function stylesheetLoaded(link: HTMLLinkElement) {
+  return new Promise<void>((resolve) => {
+    const done = () => {
+      clearTimeout(timeout);
+      link.removeEventListener("load", done);
+      link.removeEventListener("error", done);
+      resolve();
+    };
+    const timeout = setTimeout(done, STYLESHEET_TIMEOUT);
+    link.addEventListener("load", done);
+    link.addEventListener("error", done);
+  });
 }
 
 type MoveBeforeElement = Element & {
@@ -114,14 +163,13 @@ export function replaceChildren(
   registry: NodeRegistry,
   id: string,
   childIds: string[],
-) {
+): void | Promise<void> {
   const element = registry.getElement(id);
   const nodeInfo = registry.getNodeInfo(element);
 
   if (nodeInfo) {
     if (element.nodeName === "HEAD") {
-      updateHead(registry, element, nodeInfo, childIds);
-      return;
+      return updateHead(registry, element, nodeInfo, childIds);
     }
 
     nodeInfo.childIds.forEach((id) => {

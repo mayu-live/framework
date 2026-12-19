@@ -21,3 +21,6 @@ export const CONTINUOUS_EVENT_INTERVAL_MS = 1_000 / 30;
 
 // Avoid flashing the navigation progress bar for routes that finish quickly.
 export const NAVIGATION_PROGRESS_DELAY = 120;
+
+// How long a new page waits for its stylesheets before it shows without them.
+export const STYLESHEET_TIMEOUT = 1_000;
