@@ -1,0 +1,61 @@
+:ruby
+  Icon = import("./Icon/Icon")
+  AppFiles = import("/lib/AppFiles")
+
+-# The frame around a block of code, with an optional filename above it.
+.card{class: [$class, $flush && :flush]}
+  = if $filename
+    .filename
+      %Icon.icon{name: AppFiles.icon($filename)}
+      %span= $filename
+  %pre
+    %slot
+
+:css
+  /* The card clips and the pre scrolls, so the filename stays visible
+     when a caller limits the height. */
+  .card {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    background: light-dark(var(--deep-purple), var(--surface-sunken));
+    border: var(--thin-border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-lg);
+    overflow: hidden;
+    font-size: .9em;
+  }
+
+  .card.flush {
+    max-height: 80svh;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .filename {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: .6em;
+    padding: .6em 1em;
+    border-bottom: 1px solid var(--chrome-border);
+    color: rgb(98% 95% 78% / 60%);
+    font-family: var(--font-mono);
+    overflow-wrap: anywhere;
+  }
+
+  .icon {
+    flex: none;
+  }
+
+  pre {
+    flex: auto;
+    min-height: 0;
+    margin: 0;
+    padding: 1em;
+    overflow: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--code-scrollbar-thumb) transparent;
+  }

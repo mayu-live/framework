@@ -24,8 +24,7 @@
 
     Create a directory called `posts` and put another `+page.haml` in it.
 
-    **`app/pages/posts/+page.haml`**
-
+    {: filename="app/pages/posts/+page.haml"}
     ```haml
     %h1 All posts
     %a(href="/posts/42") Hello world!
@@ -45,8 +44,7 @@
 
     To show the same header on every page, put it in a layout.
 
-    **`app/pages/+layout.haml`**
-
+    {: filename="app/pages/+layout.haml"}
     ```haml
     %header
       %a(href="/") My blog
@@ -72,8 +70,7 @@
     Put brackets around a directory name to match any single segment.
     Here's one page that handles all the posts:
 
-    **`app/pages/posts/[id]/+page.haml`**
-
+    {: filename="app/pages/posts/[id]/+page.haml"}
     ```haml
     %h1= "Post #{$params[:id]}"
     ```
@@ -147,8 +144,8 @@
     A `+route.rb` file handles HTTP requests for its directory. Public methods
     are named after HTTP verbs and return `[status, headers, body]`:
 
+    {: filename="app/pages/api/health/+route.rb"}
     ```ruby
-    # app/pages/api/health/+route.rb
     def GET(_request)
       [200, {"content-type" => "application/json"}, '{"status":"ok"}']
     end
@@ -157,8 +154,8 @@
     For a request to `/api/posts/42?format=short`, the id comes from
     the path and the format comes from the query string:
 
+    {: filename="app/pages/api/posts/[id]/+route.rb"}
     ```ruby
-    # app/pages/api/posts/[id]/+route.rb
     def GET(request)
       id = request.params[:id]          # "42"
       format = request.query["format"]  # "short"
@@ -179,8 +176,8 @@
     Mayu doesn't add a sitemap on its own. Create one with a route handler, and
     `Mayu::Sitemap` writes the XML:
 
+    {: filename="app/pages/sitemap.xml/+route.rb"}
     ```ruby
-    # app/pages/sitemap.xml/+route.rb
     def GET(request)
       sitemap = Mayu::Sitemap.new(request.origin, exclude: "/admin/:path*")
 

@@ -41,10 +41,10 @@
   end
 
 = if language
-  %code.highlight{**$*.except(:language)}
+  %code.highlight{**$*.except(:language, :filename)}
     = highlighted_children
 = else
-  %code.inline{**$*.except(:language)}
+  %code.inline{**$*.except(:language, :filename)}
     %slot
 
 :css

@@ -9,16 +9,14 @@
 
     Let's add a slot to the blog post card from [Modules](/docs/modules).
 
-    **`app/pages/posts/PostCard.haml`**
-
+    {: filename="app/pages/posts/PostCard.haml"}
     ```haml
     %article
       %h2= $title
       %slot
     ```
 
-    **`app/pages/posts/+page.haml`**
-
+    {: filename="app/pages/posts/+page.haml"}
     ```haml
     :ruby
       PostCard = import("./PostCard")

@@ -15,8 +15,7 @@
 
     Let's say you have a component for displaying a blog post.
 
-    **`app/pages/posts/PostCard.haml`**
-
+    {: filename="app/pages/posts/PostCard.haml"}
     ```haml
     %article
       %h2= $title
@@ -24,8 +23,7 @@
 
     Import it in the first `:ruby` filter and give it a name:
 
-    **`app/pages/posts/+page.haml`**
-
+    {: filename="app/pages/posts/+page.haml"}
     ```haml
     :ruby
       PostCard = import("./PostCard")
@@ -45,8 +43,7 @@
     Each file has its own namespace. Defining a class in one file
     doesn't make it available everywhere else.
 
-    **`app/models/Post.rb`**
-
+    {: filename="app/models/Post.rb"}
     ```ruby
     class Post
       def self.find(id)
