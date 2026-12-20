@@ -911,7 +911,7 @@ class Mayu::SessionTest < Minitest::Test
       Mayu::Session.new(environment: env, request_info: request_info).render
 
     assert_match(
-      %r{<klenod-pages-demos-custom-elements-customelement-tsx-[a-z0-9]+},
+      %r{<klenod-pages-demos-custom-elements-solarsystem-tsx-[a-z0-9]+},
       html
     )
     assert_includes(html, "Custom elements")
