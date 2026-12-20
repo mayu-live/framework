@@ -361,7 +361,7 @@ class Mayu::Runtime::VNodes::CallbacksTest < Minitest::Test
 
       wait_until do
         document.instance_variable_get(:@listeners).any? &&
-          instance.singleton_methods.include?(:rerender!)
+          instance.instance_variable_get(:@__vnode_task)
       end
 
       listener = document.instance_variable_get(:@listeners).values.first

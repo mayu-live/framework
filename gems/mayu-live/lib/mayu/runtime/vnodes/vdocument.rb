@@ -229,6 +229,7 @@ module Mayu
 
           if task && queue
             queue.enqueue(call)
+            component.instance_variable_get(:@__vnode).ensure_handler_task_running
           elsif task
             task.async { call.call }
           else

@@ -79,7 +79,7 @@ module Mayu
           @context = Context.new(self)
 
           @instance = build_instance(@descriptor.type, @descriptor)
-          bind_initial_runtime(@instance)
+          bind_runtime(@instance, nil, nil)
           @mount_task = nil
           @mount_started = false
           @replacing_instance = false
@@ -106,34 +106,31 @@ module Mayu
         def start
           return if @task
 
-          # Before the task starts, so a parent's mount sees its children's
+          # Before anything mounts, so a parent's mount sees its children's
           # refs.
           @ref = @engine.attach_ref(@ref, self) if @ref
-          @task = parent_task&.async do |task|
-            @task = task
-            @instance.instance_variable_set(:@__vnode_task, task)
-            queue = Async::Queue.new
-            @instance.instance_variable_set(:@__vnode_queue, queue)
-            bind_runtime(@instance, task, queue)
 
-            @children.start
-            if @mount_after_render
-              # Mounts once it has rendered, see #reinitialize_instance.
-              @engine.enqueue_update(self)
-            else
-              start_mount(@instance)
-            end
+          # Created but not run. A task gets its fiber when it runs, and a
+          # parked fiber holds on to its stack, which adds up to most of a
+          # session's memory when every component has one. Until a handler is
+          # called, the task is only the parent of the component's other tasks,
+          # which stop with it.
+          queue = Async::Queue.new
+          @task = Async::Task.new(parent_task) { run_handler_calls(queue) }
+          bind_runtime(@instance, @task, queue)
 
-            loop do
-              work = queue.dequeue
-              break if work == :__stop__
-              Async::Task.current.yield while @replacing_instance
-              work.call
-            end
-          rescue => error
-            @engine.component_error(error, self)
-            raise
+          @children.start
+          if @mount_after_render
+            # Mounts once it has rendered, see #reinitialize_instance.
+            @engine.enqueue_update(self)
+          else
+            start_mount(@instance)
           end
+        end
+
+        # Called after a handler call was added to the component's queue.
+        def ensure_handler_task_running
+          @task.run if @task&.status == :initialized
         end
 
         def stop
@@ -426,7 +423,38 @@ module Mayu
           )
         end
 
+        # Called by the component, see Component::Base#rerender!.
+        def schedule_rerender(instance)
+          if instance.instance_variable_get(:@__view_transition)
+            instance_variable_set(
+              :@__view_transition_pending,
+              instance.instance_variable_get(:@__view_transition)
+            )
+          end
+          if @applying_props
+            @props_changed_state = true
+          elsif @handling_render_error
+            @rerender_requested_during_error = true
+          else
+            engine.enqueue_update(self)
+          end
+        end
+
         private
+
+        # Runs the component's handlers one at a time, in the order they were
+        # called.
+        def run_handler_calls(queue)
+          loop do
+            work = queue.dequeue
+            break if work == :__stop__
+            Async::Task.current.yield while @replacing_instance
+            work.call
+          end
+        rescue => error
+          @engine.component_error(error, self)
+          raise
+        end
 
         def update_ref(ref)
           return if ref == @ref
@@ -563,7 +591,7 @@ module Mayu
             replacement.instance_variable_set(:@__state, state)
           end
           state.bind(replacement)
-          bind_state_runtime(replacement)
+          replacement.instance_variable_set(:@__vnode, self)
 
           [replacement, render_instance(replacement)]
         end
@@ -614,55 +642,9 @@ module Mayu
         end
 
         def bind_runtime(instance, task, queue)
+          instance.instance_variable_set(:@__vnode, self)
           instance.instance_variable_set(:@__vnode_task, task)
           instance.instance_variable_set(:@__vnode_queue, queue)
-
-          vnode = self
-          instance.define_singleton_method(:__update_interval) do
-            vnode.engine.update_interval
-          end
-          instance.define_singleton_method(:__browser_action) do |name, args|
-            vnode.engine.browser_action(name, args)
-          end
-          instance.define_singleton_method(:__browser_request) do |name, args|
-            vnode.engine.browser_request(name, args)
-          end
-          bind_state_runtime(instance)
-          instance.define_singleton_method(:rerender!) do
-            vnode.send(:schedule_rerender, self)
-          end
-        end
-
-        def bind_initial_runtime(instance)
-          bind_runtime(instance, nil, nil)
-          instance.singleton_class.send(:private, :rerender!)
-        end
-
-        def bind_state_runtime(instance)
-          vnode = self
-          instance.define_singleton_method(:__before_state_update!) do
-            vnode.engine.wait_for_render_completion
-          end
-          instance.define_singleton_method(:__schedule_state_update!) do
-            vnode.send(:schedule_rerender, self) unless
-              vnode.engine.state_update_during_render?(self)
-          end
-        end
-
-        def schedule_rerender(instance)
-          if instance.instance_variable_get(:@__view_transition)
-            instance_variable_set(
-              :@__view_transition_pending,
-              instance.instance_variable_get(:@__view_transition)
-            )
-          end
-          if @applying_props
-            @props_changed_state = true
-          elsif @handling_render_error
-            @rerender_requested_during_error = true
-          else
-            engine.enqueue_update(self)
-          end
         end
 
         def start_mount(instance)

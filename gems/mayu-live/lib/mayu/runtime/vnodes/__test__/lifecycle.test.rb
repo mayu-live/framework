@@ -249,6 +249,23 @@ class Mayu::Runtime::VNodes::LifecycleTest < Minitest::Test
     end
   end
 
+  class WaitingMountProbe < Mayu::Component::Base
+    attr_reader :mount_task, :unmounted
+
+    def mount
+      @mount_task = Async::Task.current
+      Async::Queue.new.dequeue
+    end
+
+    def unmount
+      @unmounted = true
+    end
+
+    def render
+      H[:p, "waiting"]
+    end
+  end
+
   def test_component_start_stop_and_rerender
     descriptor = H[:body, H[MountProbe]]
 
@@ -502,5 +519,61 @@ class Mayu::Runtime::VNodes::LifecycleTest < Minitest::Test
         instance.calls
       )
     end
+  end
+
+  def test_idle_components_hold_no_fiber
+    descriptor = H[:body, Array.new(50) { H[SerializedCallbackProbe] }]
+
+    run_engine(descriptor) do |engine|
+      tasks =
+        components(engine).map do |component|
+          component.instance_variable_get(:@instance).instance_variable_get(:@__vnode_task)
+        end
+
+      assert_operator(tasks.size, :>=, 50)
+      assert_empty(tasks.compact.filter_map(&:fiber))
+    end
+  end
+
+  def test_the_first_handler_call_starts_the_fiber_and_later_calls_reuse_it
+    run_engine(H[:body, H[TaskProbe], H[MountProbe]]) do |engine|
+      instance = find_component(engine.root, TaskProbe).instance_variable_get(:@instance)
+      other = find_component(engine.root, MountProbe).instance_variable_get(:@instance)
+      task = instance.instance_variable_get(:@__vnode_task)
+      listener = engine.root.instance_variable_get(:@listeners).values.first
+
+      assert_nil(task.fiber)
+
+      engine.callback(listener.id, {}).dequeue
+      fiber = task.fiber
+      refute_nil(fiber)
+
+      engine.callback(listener.id, {}).dequeue
+      assert_same(fiber, task.fiber)
+      assert_same(task, instance.listener_task)
+      assert_nil(other.instance_variable_get(:@__vnode_task).fiber)
+    end
+  end
+
+  def test_stopping_a_component_that_ran_no_handler_stops_its_mount
+    instance = nil
+
+    run_engine(H[:body, H[WaitingMountProbe]]) do |engine|
+      instance = find_component(engine.root, WaitingMountProbe).instance_variable_get(:@instance)
+      assert(instance.mount_task.running?)
+      engine.stop
+
+      refute(instance.mount_task.running?)
+      assert(instance.unmounted)
+      refute(Async::Task.current.children?, "component tasks outlived the engine")
+    end
+  end
+
+  private
+
+  def components(engine)
+    found = []
+    engine.traverse { found << it if it.is_a?(Mayu::Runtime::VNodes::VComponent) }
+    found
   end
 end

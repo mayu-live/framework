@@ -132,6 +132,16 @@ class Mayu::Runtime::VNodes::SerializationTest < Minitest::Test
       end
     end
 
+  def test_a_component_does_not_dump_or_inspect_its_vnode
+    run_engine(H[:body, H[SerializeProbe]]) do |engine|
+      instance = find_component(engine.root, SerializeProbe).instance_variable_get(:@instance)
+
+      refute_nil(instance.instance_variable_get(:@__vnode))
+      refute_includes(instance.marshal_dump.keys, :@__vnode)
+      refute_includes(instance.inspect, "@__vnode=")
+    end
+  end
+
   def test_engine_serialization_round_trip
     descriptor = H[:body, H[SerializeProbe]]
 
@@ -368,7 +378,7 @@ class Mayu::Runtime::VNodes::SerializationTest < Minitest::Test
 
       wait_until do
         document.instance_variable_get(:@listeners).any? &&
-          instance.singleton_methods.include?(:rerender!)
+          instance.instance_variable_get(:@__vnode_task)
       end
 
       listener = document.instance_variable_get(:@listeners).values.first

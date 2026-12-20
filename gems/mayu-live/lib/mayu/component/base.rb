@@ -46,7 +46,7 @@ module Mayu
           .reject do |ivar|
             ivar in
               :@__props | :@__context | :@__session_context | :@__children | :@__vnode_id |
-                :@__vnode_task | :@__vnode_queue
+                :@__vnode_task | :@__vnode_queue | :@__vnode
           end
           .map { |ivar| [ivar, instance_variable_get(ivar)] }
           .to_h
@@ -71,6 +71,10 @@ module Mayu
       def render
       end
 
+      # Renders again with the current state. Does nothing before the runtime
+      # has taken over the component.
+      def rerender! = @__vnode&.schedule_rerender(self)
+
       attr_reader :__children
 
       # Klenod's generated slot helper supports frameworks that expose a slot
@@ -81,6 +85,9 @@ module Mayu
       end
 
       private
+
+      # @__vnode leads to the whole tree, which would drown everything else.
+      def instance_variables_to_inspect = instance_variables - [:@__vnode]
 
       # Components tick with sleep in their mount loops. While the page is
       # hidden the runtime stretches short sleeps to its update interval, so a
@@ -98,26 +105,19 @@ module Mayu
         (interval && interval > duration) ? interval : duration
       end
 
-      # Replaced by the runtime when the component is mounted.
-      def __update_interval
-        nil
-      end
-
-      def rerender!
-      end
+      def __update_interval = @__vnode&.engine&.update_interval
 
       def browser
         Browser.new(method(:__browser_action), method(:__browser_request))
       end
 
-      # Replaced by the runtime when the component is mounted.
-      def __browser_action(name, _args)
-        raise "browser.#{name} can only be called once the component is mounted"
-      end
+      def __browser_action(name, args) = __browser_engine(name).browser_action(name, args)
 
-      # Replaced by the runtime when the component is mounted.
-      def __browser_request(name, _args)
-        raise "browser.#{name} can only be called once the component is mounted"
+      def __browser_request(name, args) = __browser_engine(name).browser_request(name, args)
+
+      def __browser_engine(name)
+        @__vnode&.engine or
+          raise "browser.#{name} can only be called once the component is mounted"
       end
 
       def update!(value)
@@ -125,13 +125,14 @@ module Mayu
         value
       end
 
-      # Replaced by the runtime when mounted. State writes go through these
-      # hooks so another fiber cannot mutate state while a component renders.
+      # State writes go through these hooks so another fiber cannot mutate
+      # state while a component renders.
       def __before_state_update!
+        @__vnode&.engine&.wait_for_render_completion
       end
 
       def __schedule_state_update!
-        rerender!
+        rerender! unless @__vnode&.engine&.state_update_during_render?(self)
       end
 
       def view_transition(types: [], scope: nil)
