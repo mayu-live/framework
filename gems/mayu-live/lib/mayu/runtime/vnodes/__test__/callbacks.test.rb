@@ -174,7 +174,7 @@ class Mayu::Runtime::VNodes::CallbacksTest < Minitest::Test
 
     run_engine(descriptor) do |engine|
       wait_until do
-        CallbackValidationProbe.instance.instance_variable_get(:@__vnode_task)
+        CallbackValidationProbe.instance.instance_variable_get(:@__vnode)&.started?
       end
 
       CallbackValidationProbe.instance.make_callback_invalid
@@ -361,7 +361,7 @@ class Mayu::Runtime::VNodes::CallbacksTest < Minitest::Test
 
       wait_until do
         document.instance_variable_get(:@listeners).any? &&
-          instance.instance_variable_get(:@__vnode_task)
+          instance.instance_variable_get(:@__vnode)&.started?
       end
 
       listener = document.instance_variable_get(:@listeners).values.first
@@ -395,7 +395,7 @@ class Mayu::Runtime::VNodes::CallbacksTest < Minitest::Test
     run_engine(H[:body, H[SlowHandlerProbe]]) do |engine|
       component = find_component(engine.root, SlowHandlerProbe)
       instance = component.instance_variable_get(:@instance)
-      wait_until { instance.instance_variable_get(:@__vnode_queue) }
+      wait_until { instance.instance_variable_get(:@__vnode)&.started? }
       listener = engine.root.instance_variable_get(:@listeners).values.find { it.callback&.method_name == :handle_event }
       first = engine.callback(listener.id, {eventType: "mousemove", n: 1}, execution_guard: guard)
       wait_until { SlowHandlerProbe.received == [1] }
@@ -456,7 +456,7 @@ class Mayu::Runtime::VNodes::CallbacksTest < Minitest::Test
     run_engine(H[:body, H[SlowHandlerProbe]]) do |engine|
       component = find_component(engine.root, SlowHandlerProbe)
       instance = component.instance_variable_get(:@instance)
-      wait_until { instance.instance_variable_get(:@__vnode_queue) }
+      wait_until { instance.instance_variable_get(:@__vnode)&.started? }
       listener = nil
       find_element(engine.root, :div).each_listener do |name, candidate|
         listener = candidate if name == "click"
@@ -550,7 +550,7 @@ class Mayu::Runtime::VNodes::CallbacksTest < Minitest::Test
     run_engine(H[:body, H[SlowHandlerProbe]]) do |engine|
       component = find_component(engine.root, SlowHandlerProbe)
       instance = component.instance_variable_get(:@instance)
-      wait_until { instance.instance_variable_get(:@__vnode_queue) }
+      wait_until { instance.instance_variable_get(:@__vnode)&.started? }
       listener = nil
       find_element(engine.root, :div).each_listener do |name, candidate|
         listener = candidate if name == "click"
@@ -615,7 +615,7 @@ class Mayu::Runtime::VNodes::CallbacksTest < Minitest::Test
       document = engine.root
       component = find_component(document, SlowHandlerProbe)
       instance = component.instance_variable_get(:@instance)
-      wait_until { instance.instance_variable_get(:@__vnode_queue) }
+      wait_until { instance.instance_variable_get(:@__vnode)&.started? }
 
       listener = nil
       find_element(document, :div).each_listener do |name, candidate|

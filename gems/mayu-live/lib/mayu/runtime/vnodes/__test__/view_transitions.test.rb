@@ -155,7 +155,7 @@ class Mayu::Runtime::VNodes::ViewTransitionsTest < Minitest::Test
       engine.update_budget = 1
       component = find_component(engine.root, ViewTransitionListProbe)
       instance = component.instance_variable_get(:@instance)
-      wait_until { instance.instance_variable_get(:@__vnode_task) }
+      wait_until { instance.instance_variable_get(:@__vnode)&.started? }
 
       log.clear
       other =

@@ -474,7 +474,7 @@ class Mayu::Runtime::VNodes::ErrorBoundaryTest < Minitest::Test
 
     run_engine(descriptor) do |engine|
       wait_until do
-        DirectErrorChild.instance.instance_variable_get(:@__vnode_task)
+        DirectErrorChild.instance.instance_variable_get(:@__vnode)&.started?
       end
       DirectErrorChild.instance.trigger_error
 
@@ -492,7 +492,7 @@ class Mayu::Runtime::VNodes::ErrorBoundaryTest < Minitest::Test
 
     run_engine(descriptor) do |engine|
       wait_until do
-        SelfFailingBoundary.instance.instance_variable_get(:@__vnode_task)
+        SelfFailingBoundary.instance.instance_variable_get(:@__vnode)&.started?
       end
       SelfFailingBoundary.instance.trigger_error
 
@@ -510,7 +510,7 @@ class Mayu::Runtime::VNodes::ErrorBoundaryTest < Minitest::Test
     descriptor = H[:body, H[OuterBoundary]]
 
     run_engine(descriptor) do |engine|
-      wait_until { OuterBoundary.instance.instance_variable_get(:@__vnode_task) }
+      wait_until { OuterBoundary.instance.instance_variable_get(:@__vnode)&.started? }
       OuterBoundary.instance.trigger_error
 
       Async::Task.current.with_timeout(0.5) { engine.dequeue_batch }
@@ -528,7 +528,7 @@ class Mayu::Runtime::VNodes::ErrorBoundaryTest < Minitest::Test
       H[:body, H[OuterBoundary, boundary: ChildFailingFallbackBoundary]]
 
     run_engine(descriptor) do |engine|
-      wait_until { OuterBoundary.instance.instance_variable_get(:@__vnode_task) }
+      wait_until { OuterBoundary.instance.instance_variable_get(:@__vnode)&.started? }
       OuterBoundary.instance.trigger_error
 
       Async::Task.current.with_timeout(0.5) { engine.dequeue_batch }
@@ -546,7 +546,7 @@ class Mayu::Runtime::VNodes::ErrorBoundaryTest < Minitest::Test
     descriptor = H[:body, H[OuterBoundary, boundary: DecliningBoundary]]
 
     run_engine(descriptor) do |engine|
-      wait_until { OuterBoundary.instance.instance_variable_get(:@__vnode_task) }
+      wait_until { OuterBoundary.instance.instance_variable_get(:@__vnode)&.started? }
       OuterBoundary.instance.trigger_error
 
       Async::Task.current.with_timeout(0.5) { engine.dequeue_batch }
@@ -560,7 +560,7 @@ class Mayu::Runtime::VNodes::ErrorBoundaryTest < Minitest::Test
     descriptor = H[:body, H[OuterBoundary, boundary: FailingHandlerBoundary]]
 
     run_engine(descriptor) do |engine|
-      wait_until { OuterBoundary.instance.instance_variable_get(:@__vnode_task) }
+      wait_until { OuterBoundary.instance.instance_variable_get(:@__vnode)&.started? }
       OuterBoundary.instance.trigger_error
 
       Async::Task.current.with_timeout(0.5) { engine.dequeue_batch }
@@ -600,7 +600,7 @@ class Mayu::Runtime::VNodes::ErrorBoundaryTest < Minitest::Test
 
     run_engine(descriptor) do |engine|
       wait_until do
-        TransactionalBoundary.instance.instance_variable_get(:@__vnode_task)
+        TransactionalBoundary.instance.instance_variable_get(:@__vnode)&.started?
       end
       abandoned_element = find_element(engine.root, :section)
       abandoned_listener_ids =
@@ -631,7 +631,7 @@ class Mayu::Runtime::VNodes::ErrorBoundaryTest < Minitest::Test
 
     run_engine(descriptor) do |engine|
       wait_until do
-        ListenerCreationBoundary.instance.instance_variable_get(:@__vnode_task)
+        ListenerCreationBoundary.instance.instance_variable_get(:@__vnode)&.started?
       end
 
       assert_empty(engine.root.instance_variable_get(:@listeners))
@@ -649,7 +649,7 @@ class Mayu::Runtime::VNodes::ErrorBoundaryTest < Minitest::Test
     descriptor = H[:body, H[StatefulBoundary]]
 
     run_engine(descriptor) do |engine|
-      wait_until { StatefulBoundary.instance.instance_variable_get(:@__vnode_task) }
+      wait_until { StatefulBoundary.instance.instance_variable_get(:@__vnode)&.started? }
       initial_render_count = StatefulBoundary.instance.render_count
       StatefulBoundary.instance.trigger_error
 
@@ -669,8 +669,8 @@ class Mayu::Runtime::VNodes::ErrorBoundaryTest < Minitest::Test
 
     run_engine(descriptor) do |engine|
       wait_until do
-        UnrelatedUpdate.instance.instance_variable_get(:@__vnode_task) &&
-          TransactionalBoundary.instance.instance_variable_get(:@__vnode_task)
+        UnrelatedUpdate.instance.instance_variable_get(:@__vnode)&.started? &&
+          TransactionalBoundary.instance.instance_variable_get(:@__vnode)&.started?
       end
 
       UnrelatedUpdate.instance.update_text
@@ -700,7 +700,7 @@ class Mayu::Runtime::VNodes::ErrorBoundaryTest < Minitest::Test
     run_engine_instance(engine) do
       component = find_component(engine.root, RenderErrorProbe)
       instance = component.instance_variable_get(:@instance)
-      wait_until { instance.instance_variable_get(:@__vnode_task) }
+      wait_until { instance.instance_variable_get(:@__vnode)&.started? }
 
       instance.trigger_error
       assert_no_patches(engine)

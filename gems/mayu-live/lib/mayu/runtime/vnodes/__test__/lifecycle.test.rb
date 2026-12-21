@@ -249,6 +249,18 @@ class Mayu::Runtime::VNodes::LifecycleTest < Minitest::Test
     end
   end
 
+  class BackgroundMountProbe < Mayu::Component::Base
+    attr_reader :background
+
+    def mount
+      @background = Async { Async::Queue.new.dequeue }
+    end
+
+    def render
+      H[:p, "background"]
+    end
+  end
+
   class WaitingMountProbe < Mayu::Component::Base
     attr_reader :mount_task, :unmounted
 
@@ -331,7 +343,7 @@ class Mayu::Runtime::VNodes::LifecycleTest < Minitest::Test
       parent = find_component(engine.root, ParentToggleProbe)
       parent_instance = parent.instance_variable_get(:@instance)
 
-      wait_until { parent_instance.instance_variable_get(:@__vnode_task) }
+      wait_until { parent_instance.instance_variable_get(:@__vnode)&.started? }
       parent_instance.show!
 
       dynamic = nil
@@ -354,7 +366,7 @@ class Mayu::Runtime::VNodes::LifecycleTest < Minitest::Test
       parent = find_component(engine.root, ParentRemoveProbe)
       parent_instance = parent.instance_variable_get(:@instance)
 
-      wait_until { parent_instance.instance_variable_get(:@__vnode_task) }
+      wait_until { parent_instance.instance_variable_get(:@__vnode)&.started? }
 
       child = find_component(engine.root, UnmountProbe)
       child_instance = child.instance_variable_get(:@instance)
@@ -373,7 +385,7 @@ class Mayu::Runtime::VNodes::LifecycleTest < Minitest::Test
       parent = find_component(engine.root, ParentNestedRemoveProbe)
       parent_instance = parent.instance_variable_get(:@instance)
 
-      wait_until { parent_instance.instance_variable_get(:@__vnode_task) }
+      wait_until { parent_instance.instance_variable_get(:@__vnode)&.started? }
 
       grandchild = find_component(engine.root, GrandchildUnmountProbe)
       grandchild_instance = grandchild.instance_variable_get(:@instance)
@@ -521,17 +533,41 @@ class Mayu::Runtime::VNodes::LifecycleTest < Minitest::Test
     end
   end
 
-  def test_idle_components_hold_no_fiber
-    descriptor = H[:body, Array.new(50) { H[SerializedCallbackProbe] }]
+  def test_idle_components_create_no_task
+    descriptor = H[:body, Array.new(3) { H[SerializedCallbackProbe] }]
 
     run_engine(descriptor) do |engine|
-      tasks =
-        components(engine).map do |component|
-          component.instance_variable_get(:@instance).instance_variable_get(:@__vnode_task)
-        end
+      nodes = components(engine).select { it.descriptor.type == SerializedCallbackProbe }
+      assert_equal(3, nodes.size)
+      assert(nodes.all?(&:started?))
 
-      assert_operator(tasks.size, :>=, 50)
-      assert_empty(tasks.compact.filter_map(&:fiber))
+      nodes.each do |node|
+        instance = node.instance_variable_get(:@instance)
+        assert_nil(node.instance_variable_get(:@mount_task))
+        assert_nil(instance.instance_variable_get(:@__vnode_task))
+        assert_nil(instance.instance_variable_get(:@__vnode_queue))
+      end
+    end
+  end
+
+  def test_a_finished_mount_is_released
+    run_engine(H[:body, H[MountProbe]]) do |engine|
+      node = find_component(engine.root, MountProbe)
+      wait_until { node.instance_variable_get(:@instance).mounted }
+
+      assert_nil(node.instance_variable_get(:@mount_task))
+    end
+  end
+
+  def test_stopping_reaches_a_task_that_a_finished_mount_started
+    run_engine(H[:body, H[BackgroundMountProbe]]) do |engine|
+      instance = find_component(engine.root, BackgroundMountProbe).instance_variable_get(:@instance)
+      wait_until { instance.background }
+      background = instance.background
+      assert(background.running?)
+      engine.stop
+
+      refute(background.running?)
     end
   end
 

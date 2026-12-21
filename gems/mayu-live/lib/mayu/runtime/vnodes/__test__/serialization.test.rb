@@ -229,7 +229,7 @@ class Mayu::Runtime::VNodes::SerializationTest < Minitest::Test
       component = find_component(engine.root, PausedUpdateProbe)
       instance = component.instance_variable_get(:@instance)
 
-      wait_until { instance.instance_variable_get(:@__vnode_task) }
+      wait_until { instance.instance_variable_get(:@__vnode)&.started? }
       instance.replace!
 
       first =
@@ -289,7 +289,7 @@ class Mayu::Runtime::VNodes::SerializationTest < Minitest::Test
     run_engine_instance(engine) do
       component = find_component(engine.root, RerenderingProbe)
       instance = component.instance_variable_get(:@instance)
-      wait_until { instance.instance_variable_get(:@__vnode_task) }
+      wait_until { instance.instance_variable_get(:@__vnode)&.started? }
     end
 
     renders = instance.renders
@@ -378,7 +378,7 @@ class Mayu::Runtime::VNodes::SerializationTest < Minitest::Test
 
       wait_until do
         document.instance_variable_get(:@listeners).any? &&
-          instance.instance_variable_get(:@__vnode_task)
+          instance.instance_variable_get(:@__vnode)&.started?
       end
 
       listener = document.instance_variable_get(:@listeners).values.first

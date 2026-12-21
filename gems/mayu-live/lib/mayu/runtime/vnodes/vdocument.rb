@@ -164,6 +164,7 @@ module Mayu
           end
 
           component = listener.callback&.component
+          component&.instance_variable_get(:@__vnode)&.ensure_task
           task = component&.instance_variable_get(:@__vnode_task)
           queue = component&.instance_variable_get(:@__vnode_queue)
 

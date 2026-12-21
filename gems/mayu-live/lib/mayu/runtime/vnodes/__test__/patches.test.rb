@@ -667,7 +667,7 @@ class Mayu::Runtime::VNodes::PatchesTest < Minitest::Test
       component = find_component(engine.root, HeadNavProbe)
       instance = component.instance_variable_get(:@instance)
 
-      wait_until { instance.instance_variable_get(:@__vnode_task) }
+      wait_until { instance.instance_variable_get(:@__vnode)&.started? }
       instance.set_title("B")
 
       engine.navigate(updated, navigation_id: "nav-1")
@@ -766,7 +766,7 @@ class Mayu::Runtime::VNodes::PatchesTest < Minitest::Test
       parent = find_component(engine.root, RemoveParentProbe)
       parent_instance = parent.instance_variable_get(:@instance)
 
-      wait_until { parent_instance.instance_variable_get(:@__vnode_task) }
+      wait_until { parent_instance.instance_variable_get(:@__vnode)&.started? }
 
       removed = find_component(engine.root, RemovedUpdateProbe)
       removed_instance = removed.instance_variable_get(:@instance)
@@ -829,7 +829,7 @@ class Mayu::Runtime::VNodes::PatchesTest < Minitest::Test
       component = find_component(engine.root, BudgetProbe)
       instance = component.instance_variable_get(:@instance)
 
-      wait_until { instance.instance_variable_get(:@__vnode_task) }
+      wait_until { instance.instance_variable_get(:@__vnode)&.started? }
       instance.expand!
 
       first =
@@ -878,7 +878,7 @@ class Mayu::Runtime::VNodes::PatchesTest < Minitest::Test
       b_id = find_element(engine.root, :b).dom_id
       i_id = find_element(engine.root, :i).dom_id
 
-      wait_until { instance.instance_variable_get(:@__vnode_task) }
+      wait_until { instance.instance_variable_get(:@__vnode)&.started? }
       instance.swap!
 
       first =

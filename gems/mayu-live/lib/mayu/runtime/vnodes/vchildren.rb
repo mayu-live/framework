@@ -15,9 +15,13 @@ module Mayu
     module VNodes
       class VChildren < Base
         STRING_SEPARATOR = Descriptors::Comment[""]
+        # `nodes` are the new children in order. Where `descriptors` holds nil the
+        # node was just created; otherwise it is an old child to update with that
+        # descriptor.
         UpdateState =
           Data.define(
-            :diff_children,
+            :nodes,
+            :descriptors,
             :removed,
             :children_changed,
             :cursor,
@@ -171,58 +175,38 @@ module Mayu
         end
 
         def update_children(collector, old_children, descriptors, created_nodes)
-          if @pending_update
-            state = @pending_update
-          else
-            diff =
-              diff_children(
-                old_children,
-                normalize_descriptors(descriptors),
-                created_nodes
-              )
-            state =
-              UpdateState.new(
-                diff[:children],
-                diff[:removed],
-                diff[:changed],
-                0,
-                []
-              )
-          end
+          state = @pending_update || diff_children(
+            old_children,
+            normalize_descriptors(descriptors),
+            created_nodes
+          )
 
           budget_remaining = @engine.update_budget
           cursor = state.cursor
 
-          while cursor < state.diff_children.length
+          while cursor < state.nodes.length
             break if budget_remaining && budget_remaining <= 0
 
-            update = state.diff_children[cursor]
+            node = state.nodes[cursor]
+            descriptor = state.descriptors[cursor]
             cursor += 1
 
-            node =
-              case update[:type]
-              when :updated
-                update[:node].update(collector, update[:descriptor])
-                update[:node]
-              when :created
-                node = update[:node]
-                insert_node(collector, node)
-                node
-              end
+            if descriptor
+              node.update(collector, descriptor)
+            else
+              insert_node(collector, node)
+            end
 
             state.new_children << node
 
             budget_remaining -= 1 if budget_remaining
           end
 
-          if cursor < state.diff_children.length
+          if cursor < state.nodes.length
             remaining =
-              state
-                .diff_children
-                .drop(cursor)
-                .filter_map do |update|
-                  update[:node] if update[:type] == :updated
-                end
+              (cursor...state.nodes.length).filter_map do |index|
+                state.nodes[index] if state.descriptors[index]
+              end
             @children = state.new_children + remaining
             @pending_update = state.with(cursor:)
             # Put the DOM in the current order before pausing. Otherwise the
@@ -264,6 +248,10 @@ module Mayu
         end
 
         def diff_children(old_children, descriptors, created_nodes)
+          if same_children?(old_children, descriptors)
+            return UpdateState.new(old_children, descriptors, [], false, 0, [])
+          end
+
           if keyed_children?(old_children, descriptors)
             return diff_keyed_children(old_children, descriptors, created_nodes)
           end
@@ -271,6 +259,7 @@ module Mayu
           source = old_children.dup
           children_changed = false
 
+          matched_descriptors = []
           new_children =
             descriptors.map do |descriptor|
               index = source.index do
@@ -278,18 +267,31 @@ module Mayu
               end
               if index
                 children_changed ||= !index.zero?
-                found = source.delete_at(index)
-                {type: :updated, node: found, descriptor: descriptor}
+                matched_descriptors << descriptor
+                source.delete_at(index)
               else
                 children_changed = true
+                matched_descriptors << nil
                 node = VAny.new(descriptor, parent: self, engine: @engine)
                 created_nodes << node
-                {type: :created, node:}
+                node
               end
             end
 
           children_changed ||= !source.empty?
-          {children: new_children, removed: source, changed: children_changed}
+          UpdateState.new(new_children, matched_descriptors, source, children_changed, 0, [])
+        end
+
+        # Most updates leave the children as they were, in the same order. Then
+        # every child matches the descriptor at its own position, also when
+        # keys are repeated, and there is nothing to look up.
+        def same_children?(old_children, descriptors)
+          return false unless old_children.length == descriptors.length
+
+          old_children.each_with_index do |child, index|
+            return false unless @engine.same_descriptor?(descriptors[index], child.descriptor)
+          end
+          true
         end
 
         # A keyed list is the common case for collections that are reordered.
@@ -303,6 +305,7 @@ module Mayu
           end
 
           matched = {}
+          matched_descriptors = []
           children_changed = false
           new_children =
             descriptors.each_with_index.map do |descriptor, position|
@@ -316,18 +319,20 @@ module Mayu
                 child = candidates.delete_at(candidate_index)
                 matched[child] = true
                 children_changed ||= child != old_children[position]
-                {type: :updated, node: child, descriptor:}
+                matched_descriptors << descriptor
               else
                 children_changed = true
+                matched_descriptors << nil
                 child = VAny.new(descriptor, parent: self, engine: @engine)
                 created_nodes << child
-                {type: :created, node: child}
               end
+
+              child
             end
 
           removed = old_children.reject { |child| matched[child] }
           children_changed ||= !removed.empty?
-          {children: new_children, removed:, changed: children_changed}
+          UpdateState.new(new_children, matched_descriptors, removed, children_changed, 0, [])
         end
 
         def keyed_children?(old_children, descriptors)

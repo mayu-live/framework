@@ -7,6 +7,8 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+require_relative "component_summary"
+
 module Mayu
   module Metrics
     AppMetrics =
@@ -157,18 +159,22 @@ module Mayu
                 preset_labels:
               ),
             component_reconcile_duration_ms:
-              registry.summary(
-                :mayu_component_reconcile_duration_milliseconds,
-                docstring: "Time spent reconciling a component's rendered children in milliseconds",
-                labels: [:component, *preset_labels.keys],
-                preset_labels:
+              registry.register(
+                ComponentSummary.new(
+                  :mayu_component_reconcile_duration_milliseconds,
+                  docstring: "Time spent reconciling a component's rendered children in milliseconds",
+                  labels: [:component, *preset_labels.keys],
+                  preset_labels:
+                )
               ),
             component_render_duration_ms:
-              registry.summary(
-                :mayu_component_render_duration_milliseconds,
-                docstring: "Time spent running a component's render method in milliseconds",
-                labels: [:component, *preset_labels.keys],
-                preset_labels:
+              registry.register(
+                ComponentSummary.new(
+                  :mayu_component_render_duration_milliseconds,
+                  docstring: "Time spent running a component's render method in milliseconds",
+                  labels: [:component, *preset_labels.keys],
+                  preset_labels:
+                )
               ),
             replace_children_ids_total:
               registry.counter(

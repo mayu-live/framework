@@ -87,7 +87,7 @@ class Mayu::Runtime::VNodes::ShouldUpdateTest < Minitest::Test
   def test_queued_local_rerender_works_after_parent_rejection
     run_engine(H[:body, H[Probe, value: 1]]) do |engine|
       instance = find_component(engine.root, Probe).instance_variable_get(:@instance)
-      wait_until { instance.instance_variable_get(:@__vnode_task) }
+      wait_until { instance.instance_variable_get(:@__vnode)&.started? }
       engine.update(H[:body, H[Probe, value: 1, extra: "new"]])
       instance.send(:rerender!)
       wait_until { instance.renders == 2 }

@@ -685,7 +685,7 @@ class Mayu::SessionTest < Minitest::Test
     refute_empty(session.listener_commands)
   end
 
-  def test_homepage_source_popovers_load_after_the_live_session_starts
+  def test_homepage_source_popovers_load_when_they_open
     provider =
       Mayu::Build::Configuration.new(
         root: File.expand_path("../../../../example", __dir__)
@@ -704,6 +704,11 @@ class Mayu::SessionTest < Minitest::Test
 
     Async do
       session.start
+      refute_includes(session.render, "handle_increment")
+
+      session.listener_commands.select { it.name == "toggle" }.each do |command|
+        session.receive_message(["Callback", 1, nil, nil, command.listener_id, {}])
+      end
       Async::Task.current.with_timeout(1) do
         until session.render.include?("handle_increment") &&
             session.render.include?("handle_clear")

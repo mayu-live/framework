@@ -79,7 +79,9 @@ module Mayu
           @context = Context.new(self)
 
           @instance = build_instance(@descriptor.type, @descriptor)
-          bind_runtime(@instance, nil, nil)
+          bind_runtime(@instance)
+          @started = false
+          @handler_queue = nil
           @mount_task = nil
           @mount_started = false
           @replacing_instance = false
@@ -104,20 +106,15 @@ module Mayu
         def ref_value = @instance
 
         def start
-          return if @task
+          return if @started
+
+          @started = true
+          # Restored instances are not bound yet.
+          bind_runtime(@instance)
 
           # Before anything mounts, so a parent's mount sees its children's
           # refs.
           @ref = @engine.attach_ref(@ref, self) if @ref
-
-          # Created but not run. A task gets its fiber when it runs, and a
-          # parked fiber holds on to its stack, which adds up to most of a
-          # session's memory when every component has one. Until a handler is
-          # called, the task is only the parent of the component's other tasks,
-          # which stop with it.
-          queue = Async::Queue.new
-          @task = Async::Task.new(parent_task) { run_handler_calls(queue) }
-          bind_runtime(@instance, @task, queue)
 
           @children.start
           if @mount_after_render
@@ -128,19 +125,34 @@ module Mayu
           end
         end
 
+        def started? = @started
+
+        # Most components never run a handler or a mount of their own, so the
+        # task and the queue are created for the first one that needs them.
+        # The task is created but not run: it gets its fiber when it runs, and
+        # a parked fiber holds on to its stack. Until a handler is called, the
+        # task is only the parent of the component's other tasks, which stop
+        # with it.
+        def ensure_task
+          return @task if @task || !@started
+
+          queue = @handler_queue = Async::Queue.new
+          @task = Async::Task.new(parent_task) { run_handler_calls(queue) }
+          bind_runtime(@instance)
+          @task
+        end
+
         # Called after a handler call was added to the component's queue.
         def ensure_handler_task_running
           @task.run if @task&.status == :initialized
         end
 
         def stop
-          return unless @task
+          return unless @started
           @children.stop
           @engine.detach_ref(@ref, self) if @ref
-          # stop_instance_work forgets the queue, so read it first.
-          queue = @instance.instance_variable_get(:@__vnode_queue)
           stop_instance_work(@instance)
-          if queue
+          if (queue = @handler_queue)
             # Handler calls that never ran are cancelled, so callers waiting
             # for them are released.
             while (work = queue.dequeue(timeout: 0))
@@ -148,8 +160,10 @@ module Mayu
             end
             queue.enqueue(:__stop__)
           end
-          @task.stop
+          @task&.stop
           @task = nil
+          @handler_queue = nil
+          @started = false
           @instance.instance_variable_set(:@__vnode_task, nil)
           @instance.instance_variable_set(:@__vnode_queue, nil)
         end
@@ -240,7 +254,7 @@ module Mayu
             raise UnhandledRenderError.new(error, self)
           end
 
-          if @mount_after_render && @task
+          if @mount_after_render && @started
             @mount_after_render = false
             start_mount(@instance)
           end
@@ -253,10 +267,10 @@ module Mayu
         # task, so it can fetch and write state, and it stops with the
         # component.
         def start_did_update(instance, previous_props)
-          return unless @task
+          return unless @started
           return unless instance.respond_to?(:did_update)
 
-          @task.async do
+          ensure_task.async do
             instance.did_update(previous_props)
           rescue => error
             @engine.component_error(error, self)
@@ -388,6 +402,8 @@ module Mayu
           @instance.instance_variable_set(:@__vnode_id, @id)
           # Loaded or replaced in rehydrate, once context and parents exist.
           @restore = {state:, dependencies:}
+          @started = false
+          @handler_queue = nil
           @mount_task = nil
           @mount_started = false
           @mount_after_render = false
@@ -459,9 +475,9 @@ module Mayu
         def update_ref(ref)
           return if ref == @ref
 
-          @engine.detach_ref(@ref, self) if @ref && @task
+          @engine.detach_ref(@ref, self) if @ref && @started
           @ref = ref
-          @ref = @engine.attach_ref(@ref, self) if @ref && @task
+          @ref = @engine.attach_ref(@ref, self) if @ref && @started
         end
 
         # Restores the transferred state when the code it came from is
@@ -598,11 +614,9 @@ module Mayu
 
         def commit_replacement(replacement)
           old_instance = @instance
-          task = old_instance.instance_variable_get(:@__vnode_task)
-          queue = old_instance.instance_variable_get(:@__vnode_queue)
           @replacing_instance = true
           begin
-            if task
+            if @started
               begin
                 stop_instance_work(old_instance)
               rescue => error
@@ -614,8 +628,8 @@ module Mayu
             end
 
             @instance = replacement
-            if task && queue
-              bind_runtime(replacement, task, queue)
+            if @started
+              bind_runtime(replacement)
               @engine.rebind_component_instance(@id, replacement)
               start_mount(replacement)
             end
@@ -641,27 +655,38 @@ module Mayu
           component_dump.merge(:@__state => initialized_state)
         end
 
-        def bind_runtime(instance, task, queue)
+        def bind_runtime(instance)
           instance.instance_variable_set(:@__vnode, self)
-          instance.instance_variable_set(:@__vnode_task, task)
-          instance.instance_variable_set(:@__vnode_queue, queue)
+          instance.instance_variable_set(:@__vnode_task, @task)
+          instance.instance_variable_set(:@__vnode_queue, @handler_queue)
         end
 
         def start_mount(instance)
-          return unless @task
+          return unless @started
 
           @mount_started = true
-          @mount_task = @task.async do
-            metrics.component_mounts_total.increment(
-              labels: {
-                component: component_label
-              }
-            )
-            instance.mount
-          rescue => error
-            @engine.component_error(error, self)
-            raise
-          end
+          metrics.component_mounts_total.increment(
+            labels: {
+              component: component_label
+            }
+          )
+          # The inherited mount does nothing, so it needs no task.
+          return if instance.method(:mount).owner == Mayu::Component::Base
+
+          mount_task =
+            ensure_task.async do
+              instance.mount
+            rescue => error
+              @engine.component_error(error, self)
+              raise
+            ensure
+              # Nothing is left to stop, unless the mount started tasks of its
+              # own that are still running.
+              task = Async::Task.current
+              @mount_task = nil if @mount_task.equal?(task) && !task.children?
+            end
+          # A mount that never waits is done already.
+          @mount_task = mount_task unless mount_task.finished?
         end
 
         def stop_instance_work(instance)

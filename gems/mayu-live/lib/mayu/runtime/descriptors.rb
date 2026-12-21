@@ -95,6 +95,8 @@ module Mayu
       Children =
         Data.define(:descriptors, :slots) do
           def self.[](descriptors)
+            return NO_CHILDREN if descriptors.empty?
+
             new(
               descriptors,
               descriptors.group_by do |descriptor|
@@ -122,6 +124,9 @@ module Mayu
             )
           end
         end
+
+      # Most elements have no children, so they share one collection.
+      NO_CHILDREN = Children.new([].freeze, {}.freeze)
 
       Comment = Data.define(:content) { alias_method :to_s, :content }
       RawText = Data.define(:content) { alias_method :to_s, :content }
@@ -163,13 +168,10 @@ module Mayu
       Slot = Data.define(:component, :name, :fallback)
 
       def self.same?(a, b)
-        case [a, b]
-        in [Element, Element]
+        if a.is_a?(Element) && b.is_a?(Element)
           a.same?(b)
-        in [^a, ^(a.class)]
-          true
         else
-          false
+          a.class === b
         end
       end
 

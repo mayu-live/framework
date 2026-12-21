@@ -38,4 +38,31 @@ class Mayu::Metrics::AppMetricsTest < Minitest::Test
       registry.metrics.map(&:name).sort
     )
   end
+
+  def test_component_summaries_record_the_same_values_as_regular_ones
+    registry = Prometheus::Client::Registry.new
+    metrics = Mayu::Metrics::AppMetrics.setup(registry, region: "arn")
+    regular =
+      registry.summary(:regular, docstring: "Regular", labels: %i[component region], preset_labels: {region: "arn"})
+
+    [metrics.component_render_duration_ms, regular].each do |summary|
+      summary.observe(1.5, labels: {component: "A"})
+      summary.observe(2, labels: {component: "A"})
+      summary.observe(4, labels: {component: "B"})
+    end
+
+    assert_equal(
+      {"count" => 2.0, "sum" => 3.5},
+      metrics.component_render_duration_ms.get(labels: {component: "A"})
+    )
+    assert_equal(regular.values, metrics.component_render_duration_ms.values)
+  end
+
+  def test_component_summaries_still_validate_labels
+    metrics = Mayu::Metrics::AppMetrics.setup(Prometheus::Client::Registry.new)
+
+    assert_raises(Prometheus::Client::LabelSetValidator::InvalidLabelSetError) do
+      metrics.component_render_duration_ms.observe(1, labels: {nope: "A"})
+    end
+  end
 end
