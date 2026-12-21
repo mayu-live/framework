@@ -6,16 +6,18 @@
     @source_ready = !$defer
   end
 
-  def mount
-    # Add highlighted source through the live stream, outside the initial HTML.
-    @source_ready = true if $defer
+  # With `defer`, the highlighted source is rendered the first time the popover
+  # opens. It can be thousands of nodes, which the server would otherwise keep
+  # for every visitor.
+  def handle_toggle
+    @source_ready = true
   end
 
 - source_title = $title || $summary
 
 .source(class=$class)
   %button.trigger(type="button" popovertarget=@id)= $summary
-  .popover(id=@id popover="auto")
+  .popover(id=@id popover="auto" ontoggle=handle_toggle)
     %header
       %strong= source_title
       %button.close(type="button" popovertarget=@id popovertargetaction="hide" title="Close source") ×
