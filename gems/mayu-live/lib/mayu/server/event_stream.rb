@@ -23,6 +23,11 @@ module Mayu
       CLIENT_EVENT_ENCODING_RAW = 0
       CLIENT_EVENT_ENCODING_DEFLATE_RAW = 1
       MAX_INCOMING_MESSAGE_BYTES = 1024 * 1024
+      # Every open page holds a compressor, so it gets a 4 KB window and small
+      # buffers, about 50 KB in all. The largest settings take 400 KB and
+      # don't make command streams smaller.
+      DEFLATE_WINDOW_BITS = 12
+      DEFLATE_MEM_LEVEL = 5
 
       class ClosedStreamError < StandardError
       end
@@ -47,10 +52,9 @@ module Mayu
           @metrics = metrics
           if compress
             @deflate = Zlib::Deflate.new(
-              Zlib::BEST_COMPRESSION,
-              -Zlib::MAX_WBITS,
-              Zlib::MAX_MEM_LEVEL,
-              Zlib::HUFFMAN_ONLY
+              Zlib::DEFAULT_COMPRESSION,
+              -DEFLATE_WINDOW_BITS,
+              DEFLATE_MEM_LEVEL
             )
           end
           @on_close = Async::Promise.new

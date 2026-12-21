@@ -186,6 +186,25 @@ class Mayu::Server::EventStreamTest < Minitest::Test
     inflater&.close
   end
 
+  def test_repeated_commands_take_little_space
+    writer = Writer.new
+    batch = Mayu::Runtime::Batch[[Mayu::Runtime::Commands::Transfer[Random.new(1).bytes(1000)]]]
+    inflater = Zlib::Inflate.new(-Zlib::MAX_WBITS)
+
+    first, second =
+      [1, 2].map do |seq|
+        writer.write_batch(batch, seq:)
+        writer.read
+      end
+
+    assert_operator(second.bytesize, :<, first.bytesize / 10)
+    frames = Mayu::Server::EventStream.command_frames(inflater.inflate(first) + inflater.inflate(second))
+    assert_equal([1, 2], frames.map { MessagePack.unpack(it) }.map(&:first))
+  ensure
+    writer&.close
+    inflater&.close
+  end
+
   def test_a_command_frame_is_its_length_and_then_the_batch
     writer = Writer.new(compress: false)
     writer.write_batch(
