@@ -522,6 +522,55 @@ describe("session-connection", () => {
     expect(resetSessionEntirelyMock).not.toHaveBeenCalled();
   });
 
+  it.each(["streaming", "fallback"])(
+    "waits for the transferred state when a stopping server ends the %s callback transport",
+    async (mode) => {
+      const stopping = new StreamError("Server is stopping", "SERVER_STOPPING");
+      const state = new Blob(["state"]);
+      initInputStreamMock
+        .mockResolvedValueOnce(
+          new ReadableStream({
+            async start(controller) {
+              controller.enqueue(encode([["Pong", 1]]));
+              // The state arrives well after the other request has ended.
+              await new Promise((resolve) => setTimeout(resolve, 20));
+              controller.enqueue(encode([["Transfer", "state"]], 2));
+              controller.close();
+            },
+          }),
+        )
+        .mockRejectedValueOnce(new StreamError("stop"));
+      initCallbackStreamMock.mockReturnValue({
+        writable: new WritableStream({
+          start(controller) {
+            controller.error(
+              mode === "fallback" ? stopping : new TypeError("upload ended"),
+            );
+          },
+        }),
+        failure: mode === "streaming" ? Promise.reject(stopping) : null,
+      });
+      const sleep = vi
+        .fn()
+        .mockResolvedValueOnce(undefined)
+        .mockRejectedValue(new Error("stop loop"));
+      const connection = createConnection({
+        runtime: {
+          applyBatch: (batch) => {
+            if (batch[0][0] === "Transfer") connection.handlers.Transfer(state);
+          },
+        },
+        mayu: { clearWriter: vi.fn(), setWriter: vi.fn() },
+        endpoint: "/session",
+        sleep,
+      });
+
+      await connection.run().catch(() => undefined);
+
+      expect(initInputStreamMock.mock.calls[1][1]).toBe(state);
+    },
+  );
+
   it("starts counting failures again after a stream connects", async () => {
     const stop = new Error("stop test loop");
     const callbackError = new Error("callback stream failed");

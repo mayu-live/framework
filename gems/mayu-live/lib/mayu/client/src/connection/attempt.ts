@@ -73,22 +73,35 @@ export default async function runAttempt({
         await applying;
         applying = null;
       }
-
-      return "eof" as const;
     };
 
     const consuming = consumeInput();
     void consuming.catch(() => undefined);
 
-    const result = await Promise.race([
-      consuming,
-      output.failure ?? new Promise<never>(() => undefined),
-      eventPipeline.then(() => "event-eof" as const),
-    ]);
+    // The pipeline fails along with its request, whose answer says why.
+    const sending = eventPipeline.then(
+      () => {
+        throw new StreamError("Callback pipeline ended");
+      },
+      async (error) => {
+        await output.failure;
+        throw error;
+      },
+    );
 
-    if (result === "event-eof") {
-      throw new StreamError("Callback pipeline ended");
-    }
+    // A server that is stopping turns events away while it still has the
+    // session's state to send, and then ends the command stream itself.
+    const sendingUntilStopped = Promise.race([
+      sending,
+      output.failure ?? sending,
+    ]).catch((error) => {
+      if (error instanceof StreamError && error.code === "SERVER_STOPPING") {
+        return consuming;
+      }
+      throw error;
+    });
+
+    await Promise.race([consuming, sendingUntilStopped]);
   } finally {
     ended = true;
     abortController.abort();
