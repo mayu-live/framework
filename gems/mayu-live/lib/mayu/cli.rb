@@ -142,7 +142,11 @@ module Mayu
         return 1
       end
 
-      print_jit_message(:YJIT, output:)
+      if enable_yjit_in_workers?
+        output.puts color(:bold, "YJIT starts in the workers")
+      else
+        print_jit_message(:YJIT, output:)
+      end
       print_jit_message(:ZJIT, output:)
 
       require_relative "configuration"
@@ -169,6 +173,7 @@ module Mayu
           load_environment: ->(metrics:) do
             environment = Environment.new(config, module_provider: provider, metrics:)
             setup.run_on_worker(environment)
+            RubyVM::YJIT.enable if enable_yjit_in_workers?
             environment
           end
         ).run
@@ -185,6 +190,16 @@ module Mayu
       1
     end
 
+    # With ENABLE_YJIT=true, YJIT starts in each worker once the app is loaded.
+    # Starting Ruby with it (--yjit or RUBY_YJIT_ENABLE) compiles code that only
+    # runs while booting, which takes longer than the rest of the boot and stays
+    # in memory.
+    def self.enable_yjit_in_workers?
+      ENV["ENABLE_YJIT"].to_s.start_with?("t") &&
+        RubyVM.const_defined?(:YJIT) &&
+        !RubyVM::YJIT.enabled?
+    end
+
     def self.print_jit_message(const_name, output:)
       if RubyVM.const_defined?(const_name)
         if RubyVM.const_get(const_name).enabled?
@@ -197,6 +212,6 @@ module Mayu
       end
     end
 
-    private_class_method :start_from_argv, :print_jit_message
+    private_class_method :start_from_argv, :enable_yjit_in_workers?, :print_jit_message
   end
 end

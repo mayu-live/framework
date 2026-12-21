@@ -151,6 +151,22 @@ class Mayu::CLITest < Minitest::Test
     ENV["MAYU_TEST_UNDEFINED_SECRET"] = previous if previous
   end
 
+  def test_yjit_starts_in_the_workers_only_when_asked_to
+    skip("This Ruby has no YJIT") unless RubyVM.const_defined?(:YJIT)
+    previous = ENV["ENABLE_YJIT"]
+    asked = ->(value, enabled: false) do
+      ENV["ENABLE_YJIT"] = value
+      RubyVM::YJIT.stub(:enabled?, enabled) { Mayu::CLI.send(:enable_yjit_in_workers?) }
+    end
+
+    assert(asked.call("true"))
+    refute(asked.call("true", enabled: true))
+    refute(asked.call("false"))
+    refute(asked.call(nil))
+  ensure
+    ENV["ENABLE_YJIT"] = previous
+  end
+
   def test_other_load_errors_are_not_mistaken_for_the_missing_gem
     error = LoadError.new("cannot load such file -- klenod/plugin/css")
     error.define_singleton_method(:path) { "klenod/plugin/css" }

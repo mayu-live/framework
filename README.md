@@ -875,6 +875,10 @@ Production runs one forked HTTP worker per processor by default, using
 override the worker count; development always runs one worker. Worker counts
 are not configured in `mayu.toml`, and `WEB_CONCURRENCY` is not used.
 
+Set `ENABLE_YJIT=true` to run the workers with YJIT. Each worker starts it once
+the app is loaded. Prefer this over `ruby --yjit` and `RUBY_YJIT_ENABLE=1`,
+which also compile everything that only runs while booting.
+
 The first SIGINT or SIGTERM to the server controller stops admission and drains
 connected sessions by transferring their state to clients. All transfers and
 HTTP output flushing share `shutdown_timeout_seconds` (default 10 seconds).
