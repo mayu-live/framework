@@ -111,6 +111,21 @@ class Mayu::Server::StaticFiles::StaticFile::Test < Minitest::Test
     assert_equal({"content-type": "image/png"}, asset.headers)
   end
 
+  def test_content_types_ignore_case_and_have_a_default
+    content_type = Mayu::Server::ContentType
+
+    assert_equal("image/jpeg", content_type.for("/photos/CAT.JPG"))
+    assert_equal("application/octet-stream", content_type.for("/files/data.unknown"))
+    assert_equal("application/octet-stream", content_type.for("/LICENSE"))
+  end
+
+  def test_a_file_of_an_unknown_type_is_sent_as_it_is
+    asset = Mayu::Server::StaticFiles::StaticFile.build("/data.unknown", "content")
+
+    assert_equal({"content-type": "application/octet-stream"}, asset.headers)
+    assert_equal("content", asset.representation(["br"]).content)
+  end
+
   def test_source_maps_are_compressed
     asset =
       Mayu::Server::StaticFiles::StaticFile.build(

@@ -36,7 +36,6 @@ PATH
       http-accept (~> 2.2)
       klenod-rack (= 0.0.39)
       klenod-runtime (= 0.0.39)
-      mime-types (~> 3.7)
       msgpack (~> 1.8)
       prometheus-client (~> 4.2.4)
       rack (>= 3.2.4)
@@ -187,10 +186,6 @@ GEM
     logger (1.7.0)
     lumberjack (1.4.2)
     method_source (1.1.0)
-    mime-types (3.7.0)
-      logger
-      mime-types-data (~> 3.2025, >= 3.2025.0507)
-    mime-types-data (3.2026.0929)
     minitest (6.0.6)
       drb (~> 2.0)
       prism (~> 1.5)

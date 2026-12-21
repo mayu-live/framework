@@ -6,12 +6,11 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-require "mime/types"
 require "brotli"
 require "digest/sha2"
 require "base64"
 
-MIME::Types["application/json"].first.add_extensions(%w[map])
+require_relative "content_type"
 
 module Mayu
   class Server
@@ -25,21 +24,14 @@ module Mayu
           :filename
         ) do
           def self.build(filename, content)
-            MIME::Types.type_for(filename).first => MIME::Type => mime_type
-
-            encoded_content =
-              EncodedContent.for_mime_type_and_content(mime_type, content)
+            content_type = ContentType.for(filename)
+            encoded_content = EncodedContent.build(content_type, content)
             content_hash = Digest::SHA256.digest(encoded_content.content)
-            content_type = mime_type.to_s
 
             filename =
               format(
-                "%s.%s?%s",
-                File.join(
-                  File.dirname(filename),
-                  File.basename(filename, ".*")
-                ),
-                mime_type.preferred_extension,
+                "%s?%s",
+                filename,
                 Base64.urlsafe_encode64(content_hash, padding: false)
               )
 
@@ -78,16 +70,12 @@ module Mayu
 
       EncodedContent =
         Data.define(:encoding, :content) do
-          def self.for_mime_type_and_content(mime_type, content) =
-            if compressible?(mime_type)
+          def self.build(content_type, content) =
+            if ContentType.compressible?(content_type)
               brotli(content)
             else
               none(content)
             end
-
-          # Text, and JSON, which the source maps are.
-          def self.compressible?(mime_type) =
-            mime_type.media_type == "text" || mime_type.sub_type == "json"
 
           def self.none(content) = new(nil, content)
 

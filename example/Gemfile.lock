@@ -28,7 +28,6 @@ PATH
       http-accept (~> 2.2)
       klenod-rack (= 0.0.39)
       klenod-runtime (= 0.0.39)
-      mime-types (~> 3.7)
       msgpack (~> 1.8)
       prometheus-client (~> 4.2.4)
       rack (>= 3.2.4)
@@ -160,10 +159,6 @@ GEM
     localhost (1.8.0)
       bake
     logger (1.7.0)
-    mime-types (3.7.0)
-      logger
-      mime-types-data (~> 3.2025, >= 3.2025.0507)
-    mime-types-data (3.2026.0929)
     minitest (6.0.6)
       drb (~> 2.0)
       prism (~> 1.5)
@@ -292,8 +287,6 @@ CHECKSUMS
   mayu-build (0.1.0.pre0)
   mayu-devtools (0.1.0.pre0)
   mayu-live (0.1.0.pre0)
-  mime-types (3.7.0) sha256=dcebf61c246f08e15a4de34e386ebe8233791e868564a470c3fe77c00eed5e56
-  mime-types-data (3.2026.0929) sha256=3632d6a08f6ff832ef1181365b24cfe365b82a97c47ff76d5ae363d6d695aedc
   minitest (6.0.6) sha256=153ea36d1d987a62942382b61075745042a2b3123b1cd48f4c3675af9cc7d6f1
   msgpack (1.8.7) sha256=dfefec761b5f9047e6e8d95d2c7f8af4b3725d984a01942adc533aa819a2df33
   nokolexbor (0.8.0) sha256=efaba9f5e1d30f464f4c826cc507a2ca2f754daf99bd4a0261ec22ebfddded32
